@@ -1,34 +1,29 @@
-// Writes src/content/projects/*.json from GitHub repos: README text → Groq →
-// card wording, plus stars, languages, commit activity and a cover image.
-// Run by .github/workflows/projects-sync.yml, which opens a pull request with
-// the result; it also runs locally:
+// Fills in PROJECTS.md from GitHub: for every project that has a `repo:` but
+// no description yet, the README goes to Groq, which writes the category,
+// description, "What I built", results and tech; a cover image is downloaded
+// into project-images/. Projects that already have a description are never
+// touched. Stars, languages and weekly commits go to src/data/project-stats.json.
 //
-//   GROQ_API_KEY=… REPOS="ATS, MindWell" node scripts/projects-sync.mjs
+// Run by .github/workflows/projects-sync.yml, which opens a pull request with
+// the result. Locally:   GROQ_API_KEY=… npm run projects:sync
 //
 // Env:
-//   REPOS          Comma-separated repos to add or refresh ("name" means OWNER/name).
-//                  Empty: refresh every project file that has a "repo".
-//   FORCE          "true" regenerates wording even when the README is unchanged.
-//   OWNER          Default owner for bare repo names (mirb-404).
-//   GROQ_API_KEY   Needed only when a README is new or changed.
+//   REFRESH        "true": also refresh the GitHub stats of every project.
+//   GROQ_API_KEY   Needed only when a project needs filling in.
 //   GITHUB_TOKEN   Optional; raises GitHub's rate limit.
 //   REPORT         Path for the Markdown summary used as the PR description.
-//
-// Hand edits win: each file keeps, under "_sync.generated", the wording the
-// sync last wrote. A field is regenerated only while it still equals that
-// copy, so anything you changed (title, description, image…) is left alone.
-// Delete a field to have the next sync write it again.
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { parseProjects, formatProjects } from '../src/lib/projectsFile.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DIR = join(root, 'src', 'content', 'projects');
-const IMG_DIR = join(DIR, 'images');
+const FILE = join(root, 'PROJECTS.md');
+const STATS = join(root, 'src', 'data', 'project-stats.json');
+const IMG_DIR = join(root, 'project-images');
 
-const OWNER = process.env.OWNER || 'mirb-404';
-const FORCE = process.env.FORCE === 'true';
+const REFRESH = process.env.REFRESH === 'true';
 const REPORT = process.env.REPORT || '';
 const GROQ_KEY = process.env.GROQ_API_KEY || '';
 // Same rotation as the chat (api/chat.js); each has its own Groq free-tier limits
@@ -38,12 +33,6 @@ const MODELS = (process.env.PROJECTS_MODELS || process.env.CHAT_MODELS || 'opena
 const reasoningFor = (model) => (model.startsWith('qwen/') ? 'none' : 'low');
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const README_CHARS = 14_000;
-
-/** Fields the model writes; each is hand-editable and then left alone */
-const GEN_FIELDS = ['title', 'category', 'description', 'techStack', 'highlights', 'metrics', 'roles', 'image'];
-
-export const ROLES = ['AI/ML Engineering', 'Agentic AI', 'Data Science', 'Data Engineering', 'Backend', 'Frontend',
-    'Full-Stack', 'DevOps / MLOps', 'Cloud', 'Mobile', 'Systems / C++', 'Security'];
 
 // --- Files ------------------------------------------------------------------
 
@@ -67,25 +56,6 @@ export function formatJson(value) {
     };
     return fmt(value, '') + '\n';
 }
-
-function loadProjects() {
-    const out = [];
-    for (const file of readdirSync(DIR).filter(f => f.endsWith('.json'))) {
-        out.push({ file, data: JSON.parse(readFileSync(join(DIR, file), 'utf8')) });
-    }
-    return out;
-}
-
-const repoKey = (s) => s.toLowerCase();
-const slug = (name) => name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'project';
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Key order for written files: what you edit first, machine fields last */
-const KEY_ORDER = ['id', 'title', 'category', 'description', 'highlights', 'metrics', 'techStack', 'roles', 'link',
-    'docs', 'demo', 'image', 'detailImage', 'repo', 'isNew', 'hidden', 'order', 'stats', '_sync'];
-const ordered = (o) => Object.fromEntries(
-    [...KEY_ORDER.filter(k => o[k] !== undefined).map(k => [k, o[k]]),
-        ...Object.entries(o).filter(([k, v]) => !KEY_ORDER.includes(k) && v !== undefined)]);
 
 // --- GitHub -----------------------------------------------------------------
 
@@ -149,7 +119,7 @@ function readmeImage(markdown, full, branch, readmePath) {
 
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
 
-/** Downloads an image into src/content/projects/images; returns the filename or null */
+/** Downloads an image into project-images/; returns the filename or null */
 async function downloadImage(url, id) {
     try {
         const res = await fetch(url, { headers: { 'User-Agent': ghHeaders['User-Agent'] }, redirect: 'follow' });
@@ -176,12 +146,11 @@ Return one JSON object with exactly these keys:
 - "title": the project's name as a human would say it (use a nicer name from the README over the repo slug), at most 40 characters.
 - "category": 2 to 5 words on what it is, e.g. "AI Tender Response Agent", "Offline AI Desktop App".
 - "description": 2 to 4 sentences, at most 600 characters: what it does, how it works technically, and the outcome. Start with "A"/"An" or the project name, never "I" or "This project". Concrete, no marketing adjectives (no "cutting-edge", "seamless", "robust", "powerful", "innovative").
-- "highlights": 3 to 5 strings, each at most 160 characters, each one concrete piece of engineering that was built (component, technique, integration), starting with a past-tense verb ("Built", "Trained", "Containerised").
-- "metrics": 0 to 4 short strings with results or scale. Use ONLY numbers that appear in the README text itself (accuracy, latency, test count, dataset size...). If the README has none, return [].
+- "highlights": 3 to 5 strings, each at most 140 characters: one concrete thing that was built, each starting with a past-tense verb that is literally true. Use "Used" or "Integrated" for existing models, libraries and APIs: only say "Trained" or "Fine-tuned" if the README says the model was trained or fine-tuned in this project, and only say "Containerised" if the README mentions Docker or containers.
+- "metrics": 0 to 3 short phrases stating a result or scale the README itself reports, e.g. "94% test coverage", "223 tests", "12,000 rows scraped", "3.5 s per scan". Copy the number exactly. Not metrics: model names or parameter counts (e.g. "Gemma 3n E2B", "Llama 3.2 1B"), version numbers, install or setup times, ports, years. If the README reports no results, return [] (most READMEs don't).
 - "techStack": up to 10 technologies, frameworks, models or services that the README or language list names. Most important first. Use their usual spelling.
-- "roles": 1 to 4 values, only from this list: ${JSON.stringify(ROLES)}.
 
-Rules: state only what the README or metadata says. Never invent numbers, users, companies, awards or team sizes. No em dashes or en dashes. Plain English.`;
+Rules: state only what the README or metadata says. When unsure whether something is true, leave it out. Never invent numbers, users, companies, awards or team sizes. No em dashes or en dashes. Plain English.`;
 
 let groqCalls = 0;
 
@@ -232,6 +201,9 @@ async function groq(userContent) {
     throw lastErr;
 }
 
+// Model sizes, versions and setup times read like numbers but aren't results
+const NOT_A_METRIC = /\b\d+(\.\d+)?\s*b\b|\bparam|\bversion\b|\bv\d|\binstall|\bsetup\b|\bport\b|\b(19|20)\d\d\b/i;
+
 const noDashes = (s) => s.replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/[\u2010\u2011]/g, '-').trim();
 const str = (v, max) => (typeof v === 'string' && v.trim() ? noDashes(v).slice(0, max) : undefined);
 const strs = (v, maxItems, maxLen) => (Array.isArray(v) ? v.map(x => str(x, maxLen)).filter(Boolean).slice(0, maxItems) : []);
@@ -245,187 +217,153 @@ function cleanGenerated(raw, readme) {
         category: str(raw.category, 60),
         description: str(raw.description, 700),
         highlights: strs(raw.highlights, 5, 200),
-        metrics: strs(raw.metrics, 4, 80).filter(m => /\d/.test(m) && numbersInReadme(m)),
+        metrics: strs(raw.metrics, 3, 80).filter(m => /\d/.test(m) && numbersInReadme(m) && !NOT_A_METRIC.test(m)),
         techStack: [...new Set(strs(raw.techStack, 10, 40))],
-        roles: strs(raw.roles, 4, 40).filter(r => ROLES.includes(r)),
     };
 }
 
-// --- Sync one repo ------------------------------------------------------------
+// --- Fill one project ----------------------------------------------------------
 
-async function syncRepo(full, existing, nextOrder) {
-    const entry = { repo: full, changes: [], kept: [], notes: [] };
+/** A project the sync should write: it names a repo but has no description yet */
+const needsFilling = (p) => p.repo && !p.description;
+
+async function githubStats(full) {
     const meta = await gh(`/repos/${full}`);
-    if (!meta) return { ...entry, status: 'error', notes: ['Repo not found (private, renamed or a typo).'] };
-    full = meta.full_name;
-    entry.repo = full;
+    if (!meta) return null;
+    const [langs, activity] = await Promise.all([gh(`/repos/${meta.full_name}/languages`).catch(() => ({})), commitActivity(meta.full_name)]);
+    return {
+        meta,
+        stats: {
+            stars: meta.stargazers_count,
+            languages: languageShares(langs),
+            pushedAt: meta.pushed_at,
+            ...(activity ? { activity } : {}),
+        },
+    };
+}
 
-    const readmeRes = await gh(`/repos/${full}/readme`);
+/** Fills the empty parts of `p` in place; returns what was added, for the PR */
+async function fill(p, meta) {
+    const added = [];
+    const notes = [];
+    const readmeRes = await gh(`/repos/${meta.full_name}/readme`);
     const readme = readmeRes?.content ? Buffer.from(readmeRes.content, 'base64').toString('utf8') : '';
-    const [langs, activity] = await Promise.all([gh(`/repos/${full}/languages`).catch(() => ({})), commitActivity(full)]);
-
-    const isNew = !existing;
-    const data = existing ? { ...existing.data } : {
-        id: slug(meta.name),
-        link: meta.html_url,
-        ...(meta.homepage ? { demo: meta.homepage } : {}),
-        repo: full,
-        isNew: true,
-        order: nextOrder,
-    };
-    const before = existing ? existing.data : {};
-    const prevGen = data._sync?.generated ?? {};
-
-    data.stats = {
-        stars: meta.stargazers_count,
-        languages: languageShares(langs),
-        pushedAt: meta.pushed_at,
-        ...(activity ? { activity } : data.stats?.activity ? { activity: data.stats.activity } : {}),
-    };
-
-    const readmeSha = readmeRes?.sha ?? null;
-    const changedReadme = !data._sync || data._sync.readmeSha !== readmeSha;
-    let generated = prevGen;
-
     if (!readme) {
-        entry.notes.push('No README: only stats were refreshed. Write the card by hand.');
-    } else if (changedReadme || FORCE) {
-        const user = [
-            `Repository: ${full}`,
-            meta.description ? `GitHub description: ${meta.description}` : '',
-            meta.topics?.length ? `Topics: ${meta.topics.join(', ')}` : '',
-            data.stats.languages.length ? `Languages: ${data.stats.languages.map(l => `${l.name} ${l.pct}%`).join(', ')}` : '',
-            '', 'README:', readme.slice(0, README_CHARS),
-        ].filter(s => s !== '').join('\n');
-        const raw = await groq(user);
-        entry.notes.push(`Written by \`${raw.model}\`.`);
-        generated = cleanGenerated(raw, readme);
-
-        // Cover image: a README image, else GitHub's social preview card
-        const ownImage = data.image !== undefined && data.image !== prevGen.image;
-        if (!ownImage) {
-            const url = readmeImage(readme, full, meta.default_branch, readmeRes.path);
-            const fromReadme = url ? await downloadImage(url, data.id) : null;
-            const image = fromReadme
-                ?? (data.image && data.image === prevGen.image ? data.image : null)
-                ?? await downloadImage(`https://opengraph.githubassets.com/${Date.now()}/${full}`, data.id);
-            if (image) generated.image = image;
-            if (!fromReadme) entry.notes.push(url ? `README image could not be downloaded (${url}); kept or used the GitHub preview card.` : 'README has no usable image; used the GitHub preview card.');
-            // Remove the previous synced image when it was replaced
-            if (prevGen.image && prevGen.image !== generated.image && data.image === prevGen.image) {
-                const old = join(IMG_DIR, prevGen.image);
-                if (existsSync(old)) unlinkSync(old);
-            }
-        } else {
-            generated.image = prevGen.image;
-        }
-
-        for (const k of GEN_FIELDS) {
-            if (generated[k] === undefined) continue;
-            const yours = data[k] !== undefined && !same(data[k], prevGen[k]);
-            if (yours) { if (!same(data[k], generated[k])) entry.kept.push(k); continue; }
-            data[k] = generated[k];
-        }
+        notes.push('This repo has no README, so there was nothing to write from. Fill in the description by hand.');
+        return { added, notes };
     }
 
-    data._sync = { readmeSha, generated: Object.fromEntries(GEN_FIELDS.filter(k => generated[k] !== undefined).map(k => [k, generated[k]])) };
+    const user = [
+        `Repository: ${meta.full_name}`,
+        meta.description ? `GitHub description: ${meta.description}` : '',
+        meta.topics?.length ? `Topics: ${meta.topics.join(', ')}` : '',
+        '', 'README:', readme.slice(0, README_CHARS),
+    ].filter(s => s !== '').join('\n');
+    const raw = await groq(user);
+    const gen = cleanGenerated(raw, readme);
 
-    for (const k of [...GEN_FIELDS, 'link', 'demo']) {
-        if (!same(before[k], data[k])) entry.changes.push({ field: k, before: before[k], after: data[k] });
+    const set = (field, value, label) => {
+        const empty = p[field] === undefined || p[field] === '' || (Array.isArray(p[field]) && !p[field].length);
+        if (!empty || value === undefined || (Array.isArray(value) && !value.length)) return;
+        p[field] = value;
+        added.push([label, value]);
+    };
+    if (!p.title) set('title', gen.title, 'Title');
+    set('category', gen.category, 'Category');
+    set('description', gen.description, 'Description');
+    set('highlights', gen.highlights, 'What I built');
+    set('metrics', gen.metrics, 'Results');
+    set('techStack', gen.techStack, 'Tech');
+    if (!p.demo && meta.homepage) set('demo', meta.homepage, 'Live demo');
+
+    if (!p.image) {
+        const url = readmeImage(readme, meta.full_name, meta.default_branch, readmeRes.path);
+        const fromReadme = url ? await downloadImage(url, p.id) : null;
+        const image = fromReadme ?? await downloadImage(`https://opengraph.githubassets.com/1/${meta.full_name}`, p.id);
+        if (image) { p.image = image; added.push(['Image', image]); }
+        if (!fromReadme) notes.push('The README has no usable screenshot, so the GitHub preview card is used. Add your own image if you have one.');
     }
-    entry.status = isNew ? 'new' : entry.changes.length ? 'updated' : 'stats';
-    entry.data = ordered(data);
-    entry.file = existing?.file ?? `${data.id}.json`;
-    if (!data.title) entry.notes.push('No title yet: add one by hand before merging.');
-    return entry;
+    return { added, notes, model: raw.model };
 }
 
 // --- PR description ---------------------------------------------------------
 
-const show = (v) => {
-    if (v === undefined) return '_(none)_';
-    if (Array.isArray(v)) return v.length ? v.map(x => `\`${x}\``).join(' ') : '_(empty)_';
-    return String(v).replace(/\n/g, ' ');
-};
+const plainError = (msg) => (/^GitHub (403|429)/.test(msg)
+    ? 'GitHub limited how many requests the sync may make. Run the sync again in an hour.'
+    : /\b429\b|rate limit/i.test(msg)
+        ? 'Groq was busy (too many requests in one minute). Run the sync again; finished projects are skipped.'
+        : /GROQ_API_KEY/.test(msg) ? 'The GROQ_API_KEY secret is missing in the repository settings.'
+            : `Something went wrong: ${msg.slice(0, 160)}`);
 
-function report(entries, branchUrl) {
-    const icon = { new: '🆕', updated: '✏️', stats: '📊', error: '⚠️' };
-    const counts = Object.entries(entries.reduce((c, e) => ({ ...c, [e.status]: (c[e.status] ?? 0) + 1 }), {}))
-        .map(([s, n]) => `${n} ${s}`).join(' · ');
-    const out = [
-        '## Project sync', '',
-        `${entries.length} repos checked: ${counts}.`, '',
-        '**Merging this PR publishes the changes.** Before merging you can edit any file in this branch:', '',
-        '- **Wording**: edit `title`, `category`, `description`, `highlights`, `metrics` or `techStack` in `my-portfolio/src/content/projects/<id>.json`. Your edits are kept on future syncs.',
-        '- **Image**: upload a file to `my-portfolio/src/content/projects/images/` and set `"image"` to its filename.',
-        '- **Remove a project**: set `"hidden": true` in its file (or delete the file).',
-        '- **Order**: change `"order"` (lowest first).', '',
-        'Every number in `metrics` was checked to appear in the README. Read the descriptions anyway: they are model-written.', '',
-    ];
-    for (const e of entries) {
-        const d = e.data ?? {};
-        out.push(`### ${icon[e.status]} ${d.title ?? e.repo} · \`${e.repo}\` · ${e.status}`);
-        if (e.status === 'error') { out.push('', ...e.notes.map(n => `> ${n}`), ''); continue; }
-        out.push('', `File: \`my-portfolio/src/content/projects/${e.file}\`${d.hidden ? ' · **hidden**' : ''}`);
-        if (d.stats) {
-            const langs = d.stats.languages.map(l => `${l.name} ${l.pct}%`).join(', ');
-            const commits = d.stats.activity ? d.stats.activity.slice(-12).reduce((a, b) => a + b, 0) : null;
-            out.push(`Stats: ★ ${d.stats.stars} · ${langs || 'no languages'}${commits !== null ? ` · ${commits} commits in the last 12 weeks` : ''} · last push ${d.stats.pushedAt?.slice(0, 10)}`);
-        }
-        if (d.image && branchUrl && e.changes.some(c => c.field === 'image')) {
-            out.push('', `<img src="${branchUrl}/my-portfolio/src/content/projects/images/${d.image}" width="360" alt="cover">`);
-        }
-        const text = e.changes.filter(c => c.field !== 'image');
-        if (text.length) {
-            out.push('', '| Field | Before | After |', '| --- | --- | --- |');
-            for (const c of text) out.push(`| ${c.field} | ${show(c.before).replace(/\|/g, '\\|')} | ${show(c.after).replace(/\|/g, '\\|')} |`);
-        }
-        if (e.kept.length) out.push('', `Kept your edits to: ${e.kept.map(k => `\`${k}\``).join(', ')} (the README now suggests different wording; delete the field to accept it).`);
-        for (const n of e.notes) out.push('', `> ${n}`);
+const asMarkdown = (v) => (Array.isArray(v) ? v.map(x => `- ${x}`).join('\n') : `> ${v}`);
+
+function report({ filled, failed, refreshed }, branchUrl) {
+    const out = [];
+    const title = [filled.length && `${filled.length} project${filled.length > 1 ? 's' : ''} filled in`,
+        failed.length && `${failed.length} failed`, refreshed && `stats refreshed for ${refreshed}`].filter(Boolean).join(', ');
+    out.push(`## Project sync: ${title || 'nothing to do'}`, '',
+        '**Merge** to put this on the site, or **close** to throw it away.', '',
+        'To change the text first: **Files changed** → `PROJECTS.md` → **⋯ → Edit file**.', '',
+        '> Written by AI from each README. Check every line is true before merging.', '');
+
+    if (failed.length) {
+        out.push('### ❌ Failed', '');
+        for (const f of failed) out.push(`- **${f.title}** (\`${f.repo}\`): ${f.reason}`);
         out.push('');
     }
+    for (const f of filled) {
+        out.push('---', '', `### ${f.title}`, `[${f.repo}](https://github.com/${f.repo})`, '');
+        const image = f.added.find(([label]) => label === 'Image');
+        if (image && branchUrl) out.push(`<img src="${branchUrl}/my-portfolio/project-images/${image[1]}" width="360" alt="cover">`, '');
+        for (const [label, value] of f.added.filter(([label]) => label !== 'Image')) out.push(`**${label}**`, '', asMarkdown(value), '');
+        for (const n of f.notes) out.push(`ℹ️ ${n}`, '');
+        if (f.model) out.push(`<sub>Written by ${f.model}</sub>`, '');
+    }
     const md = out.join('\n');
-    // GitHub caps PR bodies at 65,536 characters
-    return md.length > 60_000 ? `${md.slice(0, 60_000)}\n\n…summary truncated; see the file diff.` : md;
+    return md.length > 60_000 ? `${md.slice(0, 60_000)}\n\n…cut short; see **Files changed**.` : md;
 }
 
 // --- Main ---------------------------------------------------------------------
 
 async function main() {
-    const projects = loadProjects();
-    const byRepo = new Map(projects.filter(p => p.data.repo).map(p => [repoKey(p.data.repo), p]));
-    const asked = (process.env.REPOS || '').split(/[\s,]+/).map(s => s.trim()).filter(Boolean)
-        .map(s => s.replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''))
-        .map(s => (s.includes('/') ? s : `${OWNER}/${s}`));
-    const targets = asked.length ? [...new Set(asked)] : [...byRepo.keys()];
-    let nextOrder = Math.max(0, ...projects.map(p => p.data.order ?? 0)) + 1;
+    const { intro, projects } = parseProjects(readFileSync(FILE, 'utf8'));
+    const stats = existsSync(STATS) ? JSON.parse(readFileSync(STATS, 'utf8')) : {};
+    const filled = [];
+    const failed = [];
+    let refreshed = 0;
 
-    const entries = [];
-    for (const full of targets) {
+    for (const p of projects) {
+        if (!p.repo || !(needsFilling(p) || REFRESH || !stats[p.id])) continue;
+        const name = p.title || p.repo;
         try {
-            const existing = byRepo.get(repoKey(full));
-            const e = await syncRepo(full, existing, nextOrder);
-            if (e.status === 'new') nextOrder++;
-            if (e.data) {
-                // A new repo whose id clashes with another file gets a suffix
-                if (!existing && existsSync(join(DIR, e.file))) {
-                    e.data.id = `${e.data.id}-${createHash('sha1').update(e.repo).digest('hex').slice(0, 4)}`;
-                    e.file = `${e.data.id}.json`;
-                }
-                writeFileSync(join(DIR, e.file), formatJson(e.data));
+            const got = await githubStats(p.repo);
+            if (!got) {
+                failed.push({ title: name, repo: p.repo, reason: 'GitHub could not find this repo. It may be private, renamed, or misspelled.' });
+                console.error(`error    ${p.repo}: not found`);
+                continue;
             }
-            entries.push(e);
-            console.log(`${e.status.padEnd(8)} ${e.repo}${e.notes.length ? `  (${e.notes.join(' ')})` : ''}`);
+            stats[p.id] = got.stats;
+            if (!needsFilling(p)) { refreshed++; console.log(`stats    ${p.repo}`); continue; }
+            const result = await fill(p, got.meta);
+            if (!p.title) p.title = got.meta.name;
+            filled.push({ title: p.title, repo: p.repo, ...result });
+            console.log(`filled   ${p.repo}${result.notes.length ? `  (${result.notes.join(' ')})` : ''}`);
         } catch (err) {
-            entries.push({ repo: full, status: 'error', notes: [err.message], changes: [], kept: [] });
-            console.error(`error    ${full}: ${err.message}`);
+            failed.push({ title: name, repo: p.repo, reason: plainError(err.message) });
+            console.error(`error    ${p.repo}: ${err.message}`);
         }
     }
 
+    // Stats only for projects still in the file
+    const ids = new Set(projects.map(p => p.id));
+    const kept = Object.fromEntries(Object.entries(stats).filter(([id]) => ids.has(id)).sort(([a], [b]) => a.localeCompare(b)));
+    writeFileSync(STATS, formatJson(kept));
+    writeFileSync(FILE, formatProjects(intro, projects));
+
     const server = process.env.GITHUB_SERVER_URL, repo = process.env.GITHUB_REPOSITORY, branch = process.env.SYNC_BRANCH;
     const branchUrl = server && repo && branch ? `${server}/${repo}/raw/${branch}` : '';
-    if (REPORT) writeFileSync(REPORT, report(entries, branchUrl));
-    if (entries.length && entries.every(e => e.status === 'error')) process.exitCode = 1;
+    if (REPORT) writeFileSync(REPORT, report({ filled, failed, refreshed }, branchUrl));
+    if (!filled.length && !failed.length) console.log('Nothing to fill in: every project with a repo already has a description.');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

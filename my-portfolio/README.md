@@ -27,7 +27,7 @@ chat, GitHub widgets and token quota work locally exactly as in production.
 | `npm run lint` | ESLint |
 | `npm run resume:sync` | Pull the latest résumé PDF from Google Drive and re-render previews |
 | `npm run kb` | Recompile `knowledge/*.md` and the project cards into what the chat retrieves from (dev and build do this automatically) |
-| `npm run projects:sync` | Write project cards from GitHub READMEs locally (normally run by the **Sync projects** GitHub Action, see `src/content/projects/README.md`) |
+| `npm run projects:sync` | Write project cards from GitHub READMEs locally (normally run by the **Sync projects** GitHub Action, instructions at the top of `PROJECTS.md`) |
 | `npm run questions` | Show what visitors asked the AI (needs the Upstash vars in `.env`) |
 
 ## How a message is answered
@@ -83,13 +83,14 @@ src/
     viewTransition.ts    View Transition API wrapper
     dom.ts, hooks.ts     Shared browser helpers and React hooks
   data/
-    portfolioData.ts     Portfolio content + its types (projects come from content/projects)
-    projects.ts          Loads the project cards
+    portfolioData.ts     Portfolio content + its types (projects come from PROJECTS.md)
+    projects.ts          Loads PROJECTS.md + project-stats.json (GitHub numbers, generated)
     blogData.ts          Loads posts from src/content/blog
   content/blog/          Blog posts as Markdown (see its README)
-  content/projects/      One JSON file per project card, written by the sync (see its README)
   assets/                Images (any file here can be referenced from blog posts by name)
 
+PROJECTS.md              Every project card, one file (how-to at its top)
+project-images/          Project images, referenced by filename from PROJECTS.md
 knowledge/profile.md     What the AI knows about Mirang — public-safe, one topic per "## " section
 public/                  Served as-is: favicons, fonts, profile photo
 scripts/resume-sync.mjs  Résumé sync script
@@ -99,7 +100,7 @@ scripts/projects-sync.mjs  GitHub README → project cards (run by .github/workf
 ## Common edits
 
 - **Portfolio content** (bio, experience, skills…) → `src/data/portfolioData.ts`
-- **Projects** → `src/content/projects/*.json`, or run the **Sync projects** action
+- **Projects** → `PROJECTS.md` (images in `project-images/`); new repos get filled in by the **Sync projects** action
 - **Blog post** → add a `.md` file to `src/content/blog/` (guide in that folder's README)
 - **Canned answers / keywords** → `src/lib/cannedAnswers.ts`
 - **What the model knows** → `knowledge/profile.md` (facts; only relevant sections are sent per question)

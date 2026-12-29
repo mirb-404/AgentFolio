@@ -8,7 +8,7 @@ export interface FitRequirement {
     kind: 'must' | 'nice';
     status: FitStatus;
     evidence: string;
-    /** Project ids from src/content/projects */
+    /** Project ids (see src/lib/projectsFile.js) */
     projects: string[];
 }
 

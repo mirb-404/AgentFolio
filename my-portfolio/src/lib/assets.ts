@@ -1,9 +1,9 @@
-// Images referenced by filename from content files (blog posts, project JSON).
-// Every image in src/assets/ and src/content/projects/images/ is bundled and
+// Images referenced by filename from content files (blog posts, PROJECTS.md).
+// Every image in src/assets/ and project-images/ is bundled and
 // looked up by its name, with or without the extension.
 
 const files = import.meta.glob<string>(
-    ['../assets/**/*.{png,jpg,jpeg,gif,webp,avif,svg}', '../content/projects/images/*.{png,jpg,jpeg,gif,webp,avif,svg}'],
+    ['../assets/**/*.{png,jpg,jpeg,gif,webp,avif,svg}', '../../project-images/*.{png,jpg,jpeg,gif,webp,avif,svg}'],
     { import: 'default', eager: true },
 );
 
@@ -23,6 +23,6 @@ export function assetUrl(src: string, owner = 'asset'): string {
     const file = src.split('/').pop() ?? src;
     const url = byName.get(file) ?? byName.get(file.replace(/\.[^.]+$/, ''));
     if (url) return url;
-    if (import.meta.env.DEV) console.warn(`[${owner}] no image found for "${src}" in src/assets or src/content/projects/images`);
+    if (import.meta.env.DEV) console.warn(`[${owner}] no image found for "${src}" in src/assets or project-images`);
     return src;
 }

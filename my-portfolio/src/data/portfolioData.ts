@@ -41,7 +41,7 @@ export interface Project {
     docs?: string;
     /** Live demo or homepage */
     demo?: string;
-    /** Filename in src/assets or src/content/projects/images, or a URL; resolved to a URL on load */
+    /** Filename in project-images/ or src/assets/, or a URL; resolved to a URL on load */
     image?: string;
     /** Optional interior shot for the detail modal; falls back to `image` */
     detailImage?: string;
@@ -208,7 +208,7 @@ I'm also an avid Agentic Ai Researcher who is actively building industry grade a
 
     ] as Certification[],
 
-    // --- Projects: one JSON file each in src/content/projects/ ---
+    // --- Projects: edit PROJECTS.md (loaded by ./projects.ts) ---
     projects,
 
     // --- Social Media ---

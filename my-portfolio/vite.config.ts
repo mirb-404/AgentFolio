@@ -18,15 +18,15 @@ type NodeRes = ServerResponse & { status: (code: number) => NodeRes; json: (body
 const apiRoutes = (): Plugin => ({
   name: 'api-routes',
   configureServer(server) {
-    // Recompile knowledge/*.md and the project cards into api/_lib/knowledge-data.js now and on every edit
+    // Recompile knowledge/*.md and PROJECTS.md into api/_lib/knowledge-data.js now and on every edit
     const buildKnowledge = () => {
       try { execFileSync(process.execPath, ['scripts/knowledge-build.mjs'], { cwd: server.config.root, stdio: 'ignore' }) }
       catch (err) { server.config.logger.error(`[knowledge] ${err}`) }
     }
     buildKnowledge()
-    server.watcher.add(`${server.config.root}/knowledge`)
+    server.watcher.add([`${server.config.root}/knowledge`, `${server.config.root}/PROJECTS.md`])
     server.watcher.on('change', (file) => {
-      if (/[\\/]knowledge[\\/].+\.md$|[\\/]content[\\/]projects[\\/][^\\/]+\.json$/.test(file)) buildKnowledge()
+      if (/[\\/]knowledge[\\/].+\.md$|[\\/]PROJECTS\.md$/.test(file)) buildKnowledge()
     })
 
     server.middlewares.use('/api', async (req: IncomingMessage, res: ServerResponse, next) => {
