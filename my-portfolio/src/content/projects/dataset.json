@@ -1,0 +1,10 @@
+{
+    "id": "dataset",
+    "title": "Electoral Dataset",
+    "category": "Custom Dataset",
+    "description": "A comprehensive custom dataset curated for electoral analysis and data science projects.",
+    "link": "https://mirang.framer.ai/projects/dataset",
+    "image": "electoral.avif",
+    "techStack": ["Python", "Data Engineering", "Web Scraping", "Data Cleaning", "SQL"],
+    "order": 7
+}

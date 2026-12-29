@@ -4,7 +4,7 @@ import { canHover } from '../../lib/dom';
 import { ArrowUp, Square } from 'lucide-react';
 import UsageRing from './UsageRing';
 import type { Quota } from '../../lib/quota';
-import { getPredefinedResponse } from '../../lib/cannedAnswers';
+import { getPredefinedResponse, FIT_PROMPT } from '../../lib/cannedAnswers';
 import { MAX_QUESTION_LENGTH } from '../../lib/quota';
 
 interface ComposerProps {
@@ -19,6 +19,7 @@ const MAX_HEIGHT = 200;
 
 // Shown one at a time in the empty composer, so visitors learn what they can ask
 const EXAMPLES = [
+    FIT_PROMPT,
     "What's your tech stack?",
     'Show me your projects',
     'Where have you worked?',
@@ -112,7 +113,7 @@ const Composer: React.FC<ComposerProps> = ({ onSend, onStop, busy, autoFocus, qu
                             submit();
                         }
                     }}
-                    aria-label="Message: ask about projects, skills, experience, or anything else"
+                    aria-label="Message: ask about projects, skills, experience, or paste a job description for a fit report"
                     className="relative block w-full resize-none bg-transparent outline-none text-base leading-6 py-1.5 text-fg placeholder:text-subtle"
                     style={{ maxHeight: MAX_HEIGHT }}
                 />

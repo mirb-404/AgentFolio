@@ -3,8 +3,8 @@ import {
     SquarePen, BookOpen, PanelLeftClose, X, Sun, Moon,
     Github, Linkedin, Twitter, Mail, ExternalLink,
 } from 'lucide-react';
-import LogoMark from '../ui/LogoMark';
 import { portfolioData } from '../../data/portfolioData';
+import { FIT_PROMPT } from '../../lib/cannedAnswers';
 import type { ThemePref } from '../../lib/theme';
 import { centerOf, isDeskLayout, type Point } from '../../lib/dom';
 
@@ -24,6 +24,7 @@ interface SidebarProps {
 
 // Portfolio sections, presented the way a chat app lists past conversations
 const TOPICS: { label: string; prompt: string }[] = [
+    { label: 'Check my fit for your role', prompt: FIT_PROMPT },
     { label: 'About me', prompt: 'Tell me about yourself' },
     { label: 'Projects', prompt: 'Show me your projects' },
     { label: 'Work experience', prompt: 'Tell me about your experience' },
@@ -68,8 +69,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <div className="flex flex-col h-full w-[280px] desk:w-[260px] p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
                     {/* Brand + collapse */}
                     <div className="flex items-center justify-between h-11 px-1.5 mb-1">
-                        <button onClick={onNewChat} className="flex items-center gap-2 rounded-lg px-1 py-1 text-fg" title="AgentFolio: new chat">
-                            <LogoMark size={22} />
+                        <button onClick={onNewChat} className="flex items-center rounded-lg px-1 py-1 text-fg" title="AgentFolio: new chat">
                             <span className="font-semibold text-[15px] tracking-[-0.02em]">AgentFolio</span>
                         </button>
                         <button

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
-import { User, FolderGit2, Briefcase, Github, Mail, ArrowDown, ArrowLeft, Menu } from 'lucide-react';
+import { User, FolderGit2, Briefcase, Github, Mail, ArrowDown, ArrowLeft, Menu, ClipboardCheck } from 'lucide-react';
 import { isHidden, motionTier } from '../../lib/motion';
 import { withViewTransition } from '../../lib/viewTransition';
 import ChatMessage from './ChatMessage';
@@ -7,7 +7,10 @@ import Composer from './Composer';
 import ContactForm from '../widgets/ContactForm';
 import { ThinkingIndicator, type Trace } from './Thinking';
 import type { Tone } from '../../lib/tone';
-import { getPredefinedResponse, planFor, cleanModelAnswer } from '../../lib/cannedAnswers';
+import { getPredefinedResponse, planFor, cleanModelAnswer, FIT_PROMPT } from '../../lib/cannedAnswers';
+import { isJobPosting } from '../../../api/_lib/roleFit.js';
+import { reportToText, type FitReport } from '../../lib/fitReport';
+import { projectById } from '../../data/projects';
 import { MAX_QUESTION_LENGTH } from '../../lib/quota';
 import { canHover } from '../../lib/dom';
 import type { Project } from '../../data/portfolioData';
@@ -27,6 +30,7 @@ type Message = {
     name?: string; // For tool responses
     tool_calls?: ToolCall[]; // Set when the model asks to run a tool
     trace?: Trace;
+    report?: FitReport; // Set on a fit report; content is then {{FIT_REPORT}}
 };
 
 interface ChatInterfaceProps {
@@ -38,6 +42,7 @@ interface ChatInterfaceProps {
 }
 
 const SUGGESTIONS = [
+    { label: 'Check my fit for your role', prompt: FIT_PROMPT, Icon: ClipboardCheck },
     { label: 'About me', prompt: 'Tell me about yourself', Icon: User },
     { label: 'Projects', prompt: 'Show me your projects', Icon: FolderGit2 },
     { label: 'Experience', prompt: 'Tell me about your experience', Icon: Briefcase },
@@ -49,6 +54,17 @@ const WRITING = 'Writing response…';
 // Shown wherever a visitor can reach the model; keep in sync with api/chat.js logging
 const PRIVACY_NOTE = 'AI questions are saved anonymously.';
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+// Earlier long messages (pasted postings) are cut in the history sent back, so
+// follow-up questions stay under the server's conversation size limit
+const HISTORY_CHARS = 1500;
+
+/** What to tell the visitor when /api/chat answers 429 */
+const limitMessage = (data: { error?: string; quota?: Quota }) =>
+    data.error === 'quota_exhausted' && data.quota ? exhaustedMessage(data.quota)
+        : data.error === 'rate_limited' ? "That's a lot of questions in a row. Give me a minute to catch my breath, then ask again."
+            : 'The model is busy right now (too many visitors at once). Try again in a minute. The topic shortcuts still work meanwhile.';
+
+const titleOf = (id: string) => projectById(id)?.title ?? id;
 
 // rAF is suspended in background tabs — fall back to a timer so answers still land
 const schedule = (fn: () => void) => {
@@ -345,6 +361,50 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ tone, activePrompt, onPro
         };
     };
 
+    /** Asks /api/chat for the structured fit report on a pasted job posting */
+    const generateFitReport = async (posting: string, run: number) => {
+        const alive = () => run === runRef.current;
+        const ctrl = new AbortController();
+        abortControllerRef.current = ctrl;
+        addStep('Reading the job posting…');
+        const matching = setTimeout(() => { if (alive()) addStep('Matching requirements to my work…'); }, 1200);
+        try {
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: 'report', messages: [{ role: 'user', content: posting.slice(0, MAX_QUESTION_LENGTH) }], tone: toneRef.current }),
+                signal: ctrl.signal,
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!alive()) return;
+            if (data.quota) setQuota(data.quota);
+            if (data.model) setLastModel(data.model);
+            const say = (content: string) =>
+                setMessages(prev => [...prev, { id: Date.now().toString(), role: 'agent', content, trace: snapshotTrace(false) }]);
+            if (response.status === 429) say(limitMessage(data));
+            else if (!response.ok || !data.report) say("I couldn't put the fit report together just now. Try again in a moment, or ask me about a specific requirement.");
+            else {
+                setMessages(prev => [...prev, {
+                    id: (Date.now() + 1).toString(),
+                    role: 'agent',
+                    content: '{{FIT_REPORT}}',
+                    report: data.report,
+                    trace: snapshotTrace(false),
+                }]);
+            }
+        } catch (error) {
+            if ((error instanceof Error && error.name === 'AbortError') || !alive()) return;
+            console.error('Fit report error:', error);
+            setMessages(prev => [...prev, { id: Date.now().toString(), role: 'agent', content: 'Something went wrong reaching the model. Give it another try in a moment.' }]);
+        } finally {
+            clearTimeout(matching);
+            if (alive()) {
+                finish();
+                if (abortControllerRef.current === ctrl) abortControllerRef.current = null;
+            }
+        }
+    };
+
     /**
      * Answers from canned content where possible, otherwise streams from Groq.
      * Handles tool calls by executing them and recursing with the result.
@@ -407,6 +467,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ tone, activePrompt, onPro
             return;
         }
 
+        // A pasted job posting gets the structured fit report instead of a chat answer
+        if (!isToolFollowUp && isJobPosting(input)) {
+            await generateFitReport(input, run);
+            return;
+        }
+
         abortControllerRef.current = new AbortController();
         let isToolCall = false;
 
@@ -416,17 +482,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ tone, activePrompt, onPro
 
             // The server owns the instructions and tools; it only gets the conversation,
             // trimmed to the per-message limits api/chat.js enforces
-            const apiMessages = slicedMessages.map(m => {
+            const apiMessages = slicedMessages.map((m, i) => {
                 if (m.role === 'tool') {
                     return { role: "tool", content: String(m.content).slice(0, 6000), tool_call_id: m.id, name: m.name };
                 }
                 if (m.tool_calls) {
                     return { role: "assistant", content: null, tool_calls: m.tool_calls };
                 }
-                const text = typeof m.content === 'string' ? m.content : "Displaying rich content.";
+                const text = m.report ? reportToText(m.report, titleOf)
+                    : typeof m.content === 'string' ? m.content : "Displaying rich content.";
+                const isLast = i === slicedMessages.length - 1;
                 return m.role === 'agent'
-                    ? { role: 'assistant', content: text.slice(0, 4000) }
-                    : { role: 'user', content: text.slice(0, MAX_QUESTION_LENGTH) };
+                    ? { role: 'assistant', content: text.slice(0, isLast ? 4000 : HISTORY_CHARS * 2) }
+                    : { role: 'user', content: text.slice(0, isLast ? MAX_QUESTION_LENGTH : HISTORY_CHARS) };
             });
 
             // Model, limits and the Groq key live server-side in api/chat.js,
@@ -442,9 +510,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ tone, activePrompt, onPro
                 const data = await response.json().catch(() => ({}));
                 if (!alive()) return;
                 if (data.quota) setQuota(data.quota);
-                if (data.error === 'quota_exhausted' && data.quota) sayAndFinish(exhaustedMessage(data.quota));
-                else if (data.error === 'rate_limited') sayAndFinish("That's a lot of questions in a row. Give me a minute to catch my breath, then ask again.");
-                else sayAndFinish("The model is busy right now (too many visitors at once). Try again in a minute. The topic shortcuts still work meanwhile.");
+                sayAndFinish(limitMessage(data));
                 return;
             }
             if (!response.ok) {
@@ -649,7 +715,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ tone, activePrompt, onPro
                                     isStreaming={msg.isStreaming}
                                     isLatest={msg.id === lastAgentId}
                                     trace={msg.trace}
+                                    report={msg.report}
                                     onProjectSelect={setSelectedProject}
+                                    onSend={handleSendMessage}
                                 />
                             ))}
                             {showThinking && <ThinkingIndicator label={liveLabel ?? 'Thinking…'} />}

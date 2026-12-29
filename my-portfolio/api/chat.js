@@ -14,6 +14,9 @@
  *   GET  /api/chat  → current quota for the caller, plus the model list
  *   POST /api/chat  → streams the Groq SSE response, then one final
  *                     `data: {"quota": …}` event with the updated numbers
+ *   POST /api/chat  with `mode: "report"` and a pasted job posting →
+ *                     JSON `{ report, quota, model }`: the structured fit
+ *                     report (see _lib/fitReport.js), not streamed
  *
  * Every answered question is also logged (question + answer, no IP or
  * visitor id) so the site owner can see what people ask the model —
@@ -32,7 +35,8 @@
  */
 import { createHash } from 'node:crypto';
 import { retrieve } from './_lib/knowledge.js';
-import { isRoleFit } from './_lib/roleFit.js';
+import { isJobPosting, isRoleFit } from './_lib/roleFit.js';
+import { REPORT_PROMPT, REPORT_MAX_TOKENS, cleanReport } from './_lib/fitReport.js';
 import { redis } from './_lib/redis.js';
 import { buildSystemPrompt, isTone, TOOLS } from './_lib/prompt.js';
 
@@ -61,7 +65,7 @@ const REQS_PER_MIN = num(process.env.CHAT_IP_REQUESTS_PER_MIN, 8);
 
 const MAX_MESSAGES = 14;
 const MAX_CHARS = 24_000;                                            // whole conversation
-const MAX_LEN = { user: 4_000, assistant: 4_000, tool: 6_000 };      // per message
+const MAX_LEN = { user: 8_000, assistant: 4_000, tool: 6_000 };      // per message; job postings run long
 const TOOL_NAME = TOOLS[0].function.name;
 
 // Question log: newest first, capped so it can't grow without bound
@@ -154,6 +158,34 @@ const coolDown = (model, seconds) =>
 
 const chargeModel = (model, tokens) =>
     redis([['INCRBY', modelKey(model), tokens], ['EXPIRE', modelKey(model), 26 * 3600, 'NX']]).catch(() => {});
+
+/**
+ * Calls `call(model)` on each available model in turn; the first OK response
+ * wins, and a 429 benches that model for as long as Groq asked.
+ */
+async function firstModel(call) {
+    const candidates = await availableModels().catch(() => MODELS);
+    let lastStatus = 429;
+    for (const model of candidates) {
+        const res = await call(model);
+        if (!(res instanceof Error) && res.ok && res.body) return { res, model };
+        if (res instanceof Error && res.name === 'AbortError') break; // visitor pressed Stop
+        lastStatus = res instanceof Error ? 502 : res.status;
+        if (lastStatus === 429) await coolDown(model, Number(res.headers.get('retry-after')));
+        else console.error('Groq error:', model, lastStatus, res instanceof Error ? res.message : await res.text().catch(() => ''));
+    }
+    return { lastStatus };
+}
+
+/** Nothing was generated: hand the reservation back and explain */
+async function noModel(ipKey, reserved, lastStatus) {
+    await charge(ipKey, -reserved).catch(() => {});
+    if (lastStatus === 429) {
+        // Every model is at Groq's per-minute or daily limit, shared by all visitors
+        return json({ error: 'upstream_busy', quota: await readQuota(ipKey).catch(() => null) }, 429, { 'Retry-After': '60' });
+    }
+    return json({ error: 'upstream_error' }, 502);
+}
 
 async function overRequestRate(ipKey) {
     const key = `${ipKey}:rpm:${Math.floor(Date.now() / 60_000)}`;
@@ -293,6 +325,12 @@ export async function POST(request) {
     }
     if (quota.exhausted) return json({ error: 'quota_exhausted', quota }, 429);
 
+    if (body?.mode === 'report') {
+        const posting = lastQuestion(messages);
+        if (!isJobPosting(posting)) return json({ error: 'not_a_posting' }, 400);
+        return fitReport(posting, ipKey, key, request);
+    }
+
     // Job postings and "would I fit this role?" get a pros/cons answer and the gap sections
     const fit = isRoleFit(lastQuestion(messages));
     const prompt = withProfileNotes([{ role: 'system', content: buildSystemPrompt(tone, fit) }, ...messages], fit);
@@ -321,28 +359,8 @@ export async function POST(request) {
     }).catch(err => err);
 
     // First model that accepts the request wins; a 429 benches that model for a while
-    const candidates = await availableModels().catch(() => MODELS);
-    let upstream = null;
-    let model = null;
-    let lastStatus = 429;
-    for (const candidate of candidates) {
-        const res = await callModel(candidate);
-        if (!(res instanceof Error) && res.ok && res.body) { upstream = res; model = candidate; break; }
-        if (res instanceof Error && res.name === 'AbortError') break; // visitor pressed Stop
-        lastStatus = res instanceof Error ? 502 : res.status;
-        if (lastStatus === 429) await coolDown(candidate, Number(res.headers.get('retry-after')));
-        else console.error('Groq error:', candidate, lastStatus, res instanceof Error ? res.message : await res.text().catch(() => ''));
-    }
-
-    if (!upstream) {
-        // Nothing was generated — hand the reservation back
-        await charge(ipKey, -reserved).catch(() => {});
-        if (lastStatus === 429) {
-            // Every model is at Groq's per-minute or daily limit, shared by all visitors
-            return json({ error: 'upstream_busy', quota: await readQuota(ipKey).catch(() => null) }, 429, { 'Retry-After': '60' });
-        }
-        return json({ error: 'upstream_error' }, 502);
-    }
+    const { res: upstream, model, lastStatus } = await firstModel(callModel);
+    if (!upstream) return noModel(ipKey, reserved, lastStatus);
 
     // Pass every chunk straight through, collecting the answer text and the
     // usage block Groq sends at the end (`usage`, or `x_groq.usage` on older responses)
@@ -406,4 +424,47 @@ export async function POST(request) {
             'X-Accel-Buffering': 'no',
         },
     });
+}
+
+/**
+ * One JSON fit report for a pasted posting. Same metering as a chat answer:
+ * the prompt is reserved up front and settled to Groq's exact count.
+ */
+async function fitReport(posting, ipKey, key, request) {
+    const notes = retrieve(posting, '', true);
+    const prompt = [
+        { role: 'system', content: REPORT_PROMPT },
+        ...(notes ? [{ role: 'system', content: `PROFILE NOTES (verified facts about Mirang; never go beyond them):\n${notes}` }] : []),
+        { role: 'user', content: posting },
+    ];
+    const reserved = estimateTokens(prompt);
+    await charge(ipKey, reserved).catch(() => {});
+
+    // JSON mode: Groq rejects output that isn't valid JSON, and the next model gets a turn
+    const { res, model, lastStatus } = await firstModel((m) => fetch(GROQ_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+            model: m,
+            reasoning_effort: reasoningFor(m),
+            messages: prompt,
+            response_format: { type: 'json_object' },
+            temperature: 0.2,
+            max_tokens: REPORT_MAX_TOKENS,
+        }),
+        signal: request.signal,
+    }).catch(err => err));
+    if (!res) return noModel(ipKey, reserved, lastStatus);
+
+    const data = await res.json().catch(() => null);
+    const cost = data?.usage?.total_tokens || reserved + REPORT_MAX_TOKENS;
+    await Promise.all([charge(ipKey, cost - reserved), chargeModel(model, cost)]).catch(() => {});
+
+    let report = null;
+    try { report = cleanReport(JSON.parse(data?.choices?.[0]?.message?.content ?? '')); } catch { /* invalid JSON */ }
+    const quota = await readQuota(ipKey).catch(() => null);
+    if (!report) return json({ error: 'report_failed', quota }, 502);
+
+    await logQuestion(posting, `[fit report] ${report.verdict}: ${report.headline}`, cost, model);
+    return json({ report, quota, model });
 }

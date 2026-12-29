@@ -8,6 +8,17 @@ import { isRoleFit } from '../../api/_lib/roleFit.js';
  * rich widgets (see components/chat/ChatMessage.tsx).
  */
 
+/** The "Check my fit" chip and sidebar topic: explains the fit report without spending tokens */
+export const FIT_PROMPT = 'How do I check your fit for a role?';
+
+const FIT_HOWTO = `Paste the full job description into the message box and send it. You'll get a **fit report**:
+
+- every requirement marked **met**, **partly met** or a **gap**, with the project or role that proves it
+- how many must-haves I cover, at a glance
+- my most relevant projects for the role, and anything about language requirements
+
+German postings work too. The report is written by AI from my verified profile, and gaps are shown, not hidden.`;
+
 /** Returns a canned reply for `input`, or null to let the model answer */
 export const getPredefinedResponse = (input: string): string | null => {
     const normalizedInput = input.trim().toLowerCase();
@@ -19,6 +30,8 @@ export const getPredefinedResponse = (input: string): string | null => {
     // Before the keyword rules, so "nice work!" is a compliment, not a request for work history
     const chat = smallTalkReply(input);
     if (chat) return chat;
+
+    if (input.trim() === FIT_PROMPT) return FIT_HOWTO;
 
     // A job posting or "would I fit this role?" needs the model's pros and cons, not a widget
     if (isRoleFit(input)) return null;
@@ -122,6 +135,7 @@ export const planFor = (response: string): string[] => {
     if (response.includes('{{HOBBIES}}')) return ['Looking up interests…'];
     if (response.includes('{{CONTACT_FORM}}')) return ['Preparing contact form…'];
     if (response.includes('{{RESUME}}')) return ['Fetching résumé…'];
+    if (response === FIT_HOWTO) return [];
     return ['Searching knowledge base…'];
 };
 

@@ -1,0 +1,73 @@
+# Manual: Actions → "Sync projects" → Run workflow.
+# Reads the chosen repos' READMEs, writes the project cards with Groq, and
+# opens a pull request. Nothing reaches the site until you merge it; edit
+# wording, images or hide projects in the PR branch first if you like.
+# Merge or close an open sync PR before running again: a new run rebuilds
+# that branch from main, which drops edits made in it.
+#
+# One-time setup:
+#   - Settings → Secrets and variables → Actions → New secret: GROQ_API_KEY
+#   - Settings → Actions → General → Workflow permissions:
+#     tick "Allow GitHub Actions to create and approve pull requests"
+name: Sync projects
+
+on:
+  workflow_dispatch:
+    inputs:
+      repos:
+        description: 'Repos to add or refresh, comma-separated (e.g. "ATS, MindWell" or "owner/name"). Empty = refresh every project already on the site.'
+        required: false
+        default: ''
+      force:
+        description: 'Rewrite the wording even if the README did not change (your hand edits are still kept)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: projects-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: my-portfolio
+    env:
+      SYNC_BRANCH: automation/projects-sync
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Inputs travel as env vars, never spliced into the shell script
+      - name: Sync from GitHub
+        env:
+          REPOS: ${{ inputs.repos }}
+          FORCE: ${{ inputs.force }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORT: ${{ runner.temp }}/projects-sync.md
+        run: node scripts/projects-sync.mjs
+
+      - name: Rebuild the chat knowledge base
+        run: node scripts/knowledge-build.mjs
+
+      - name: Open or update the pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: ${{ env.SYNC_BRANCH }}
+          delete-branch: true
+          add-paths: |
+            my-portfolio/src/content/projects/**
+            my-portfolio/api/_lib/knowledge-data.js
+          commit-message: 'chore(projects): sync project cards from GitHub'
+          title: 'Project sync: review before publishing'
+          body-path: ${{ runner.temp }}/projects-sync.md
+          labels: projects-sync

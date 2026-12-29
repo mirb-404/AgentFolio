@@ -1,0 +1,11 @@
+{
+    "id": "mindwell",
+    "title": "Mindwell",
+    "category": "Offline AI Application",
+    "description": "An offline AI application focused on mental wellness and privacy-first interactions.",
+    "link": "https://mirang.framer.ai/projects/mindwell",
+    "repo": "mirb-404/MindWell",
+    "image": "gemma.avif",
+    "techStack": ["Electron", "React", "TypeScript", "TailwindCSS", "Ollama", "NSIS", "Gemma3n"],
+    "order": 5
+}

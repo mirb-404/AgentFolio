@@ -11,6 +11,8 @@ import CertificationDisplay from '../widgets/CertificationDisplay';
 import InteractiveHobbies from '../widgets/InteractiveHobbies';
 import GithubWidget from '../widgets/GithubWidget';
 import ResumeCard from '../widgets/ResumeCard';
+import FitReport from '../widgets/FitReport';
+import type { FitReport as Report } from '../../lib/fitReport';
 import { ThoughtSummary, type Trace } from './Thinking';
 
 interface ChatMessageProps {
@@ -20,7 +22,11 @@ interface ChatMessageProps {
     /** Latest agent reply keeps its action row visible, like ChatGPT */
     isLatest?: boolean;
     trace?: Trace;
+    /** Rendered where the content says {{FIT_REPORT}} */
+    report?: Report;
     onProjectSelect?: (project: Project) => void;
+    /** Sends a message as the visitor (the fit report's Contact button) */
+    onSend?: (text: string) => void;
 }
 
 // Hoisted to module scope: fresh component identities each render would force
@@ -221,11 +227,11 @@ const ProjectDeck: React.FC<{ projects: Project[]; onSelect: (p: Project) => voi
 });
 ProjectDeck.displayName = 'ProjectDeck';
 
-const RichMessageContent: React.FC<{ content: string; streaming?: boolean; onProjectSelect?: (project: Project) => void }> = ({ content, streaming, onProjectSelect }) => {
+const RichMessageContent: React.FC<{ content: string; streaming?: boolean; report?: Report; onProjectSelect?: (project: Project) => void; onSend?: (text: string) => void }> = ({ content, streaming, report, onProjectSelect, onSend }) => {
     const parts = useMemo(() => {
         if (!content) return [];
         const text = streaming ? content.replace(PARTIAL_TAG, '') : content;
-        return text.split(/({{PROJECTS}}|{{SKILLS}}|{{RESUME}}|{{EXPERIENCE}}|{{BIO}}|{{CERTIFICATIONS}}|{{HOBBIES}}|{{GITHUB}})/g);
+        return text.split(/({{PROJECTS}}|{{SKILLS}}|{{RESUME}}|{{EXPERIENCE}}|{{BIO}}|{{CERTIFICATIONS}}|{{HOBBIES}}|{{GITHUB}}|{{FIT_REPORT}})/g);
     }, [content, streaming]);
 
     return (
@@ -239,7 +245,7 @@ const RichMessageContent: React.FC<{ content: string; streaming?: boolean; onPro
                     case '{{EXPERIENCE}}':
                         return <div key={index} className="msg-in my-4"><ExperienceTimeline experiences={portfolioData.experience} /></div>;
                     case '{{SKILLS}}':
-                        return <div key={index} className="msg-in my-4"><SkillsDisplay skills={portfolioData.skills} /></div>;
+                        return <div key={index} className="msg-in my-4"><SkillsDisplay skills={portfolioData.skills} onProjectSelect={onProjectSelect} /></div>;
                     case '{{CERTIFICATIONS}}':
                         return <div key={index} className="msg-in my-4"><CertificationDisplay certifications={portfolioData.certifications} /></div>;
                     case '{{HOBBIES}}':
@@ -248,6 +254,8 @@ const RichMessageContent: React.FC<{ content: string; streaming?: boolean; onPro
                         return <div key={index} className="msg-in my-4"><GithubWidget /></div>;
                     case '{{RESUME}}':
                         return <div key={index} className="msg-in my-4"><ResumeCard /></div>;
+                    case '{{FIT_REPORT}}':
+                        return report ? <div key={index} className="msg-in"><FitReport report={report} onProjectSelect={onProjectSelect} onContact={() => onSend?.('Contact me')} /></div> : null;
                 }
                 if (!part.trim()) return null;
                 return splitBlocks(part).map((block, bi) => <MarkdownBlock key={`${index}-${bi}`} text={block} />);
@@ -276,7 +284,7 @@ const CopyButton: React.FC<{ text: string }> = ({ text }) => {
 };
 
 // Memoised so finished messages don't re-render while a new one streams
-const ChatMessage: React.FC<ChatMessageProps> = React.memo(({ role, content, isStreaming, isLatest, trace, onProjectSelect }) => {
+const ChatMessage: React.FC<ChatMessageProps> = React.memo(({ role, content, isStreaming, isLatest, trace, report, onProjectSelect, onSend }) => {
     if (role === 'user') {
         return (
             <div className="msg-in flex justify-end">
@@ -287,10 +295,10 @@ const ChatMessage: React.FC<ChatMessageProps> = React.memo(({ role, content, isS
         );
     }
 
-    return <AgentMessage content={content} isStreaming={isStreaming} isLatest={isLatest} trace={trace} onProjectSelect={onProjectSelect} />;
+    return <AgentMessage content={content} isStreaming={isStreaming} isLatest={isLatest} trace={trace} report={report} onProjectSelect={onProjectSelect} onSend={onSend} />;
 });
 
-const AgentMessage: React.FC<Omit<ChatMessageProps, 'role'>> = ({ content, isStreaming, isLatest, trace, onProjectSelect }) => {
+const AgentMessage: React.FC<Omit<ChatMessageProps, 'role'>> = ({ content, isStreaming, isLatest, trace, report, onProjectSelect, onSend }) => {
     // Streamed answers reveal themselves by typing in, and they take over the
     // exact spot the thinking indicator held; fading them in too reads as a
     // blink. Only content that arrives whole (forms, errors) eases in.
@@ -302,7 +310,7 @@ const AgentMessage: React.FC<Omit<ChatMessageProps, 'role'>> = ({ content, isStr
             {trace && <ThoughtSummary trace={trace} />}
             <div className={`text-base leading-7 text-fg ${arrivedWhole ? 'msg-in' : ''}`}>
                 {typeof content === 'string'
-                    ? <RichMessageContent content={content} streaming={isStreaming} onProjectSelect={onProjectSelect} />
+                    ? <RichMessageContent content={content} streaming={isStreaming} report={report} onProjectSelect={onProjectSelect} onSend={onSend} />
                     : content}
             </div>
             {!isStreaming && copyText && (

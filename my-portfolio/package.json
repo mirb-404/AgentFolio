@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "resume:sync": "node scripts/resume-sync.mjs",
     "questions": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/questions.mjs",
-    "kb": "node scripts/knowledge-build.mjs"
+    "kb": "node scripts/knowledge-build.mjs",
+    "projects:sync": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/projects-sync.mjs"
   },
   "dependencies": {
     "@emailjs/browser": "^4.4.1",

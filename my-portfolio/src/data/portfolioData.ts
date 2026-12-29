@@ -1,7 +1,4 @@
-import mindwellImg from '../assets/gemma.avif';
-import stockscreenerImg from '../assets/stockscreener.avif';
-import datasetImg from '../assets/electoral.avif';
-import mlopsImg from '../assets/Mlflow.avif';
+import { projects } from './projects';
 import keysightLogo from '../assets/kt.jpg';
 import resoluteLogo from '../assets/rai.jpg';
 import githubLogo from '../assets/gh.jpg';
@@ -11,11 +8,6 @@ import wassertumimg from '../assets/wassertum.jpg'
 import travelimg from '../assets/travel.avif'
 import overwatchimg from '../assets/overwatch.png'
 import githubimg from '../assets/githubbg.png'
-import atsimg from '../assets/atsimg.png'
-import hadoopImg from '../assets/hadoop.png'
-import tenderflowImg from '../assets/tenderflowoutside.png'
-import omnicImg from '../assets/Omnicimg.png'
-import omnicDetailImg from '../assets/omnicimg2ext.png'
 
 // ===================================
 // Type Definitions
@@ -47,11 +39,36 @@ export interface Project {
     description: string;
     link: string;
     docs?: string;
+    /** Live demo or homepage */
+    demo?: string;
+    /** Filename in src/assets or src/content/projects/images, or a URL; resolved to a URL on load */
     image?: string;
     /** Optional interior shot for the detail modal; falls back to `image` */
     detailImage?: string;
     techStack?: string[];
     isNew?: boolean;
+    /** "owner/name" of the GitHub repo the sync reads */
+    repo?: string;
+    /** What was built, one engineering step per line */
+    highlights?: string[];
+    /** Results quoted from the README */
+    metrics?: string[];
+    /** Role families the project is evidence for (fit report, filters) */
+    roles?: string[];
+    hidden?: boolean;
+    /** Position in the project list, lowest first */
+    order?: number;
+    /** Refreshed from GitHub on every sync */
+    stats?: ProjectStats;
+}
+
+export interface ProjectStats {
+    stars: number;
+    /** Share of the code by language, largest first */
+    languages: { name: string; pct: number }[];
+    pushedAt: string;
+    /** Commits per week, oldest first (up to 52 weeks) */
+    activity?: number[];
 }
 
 export interface SkillCategory {
@@ -191,87 +208,8 @@ I'm also an avid Agentic Ai Researcher who is actively building industry grade a
 
     ] as Certification[],
 
-    // --- Projects ---
-    projects: [
-        {
-            id: "omnic",
-            title: "Omnic",
-            category: "IT Security Agent",
-            description: "An agentic vulnerability triage system that scans Python/npm lockfiles, container images, and SBOMs against NVD, CISA KEV, and OSV.dev, then sorts every match into escalated / confirmed / review_queue / rejected using a trained model with SHAP explanations. Runs fully offline in ~3.5s behind an MCP server, generates its own CycloneDX SBOMs, and never lets a lockfile enter the model's context. 223 tests at ~94% coverage.",
-            link: "https://github.com/Yash-Annapure/IT_Security_Agent",
-            docs: "https://github.com/Yash-Annapure/IT_Security_Agent/blob/main/Project_Documentation/project-documentation.md",
-            image: omnicImg,
-            detailImage: omnicDetailImg,
-            techStack: ["Python", "MCP Server", "vLLM", "Qwen2.5-14B", "Scikit-learn", "SHAP", "CycloneDX / SPDX", "Syft", "NVD / CISA KEV / OSV.dev", "Cybersecurity"],
-            isNew: true
-        },
-        {
-            id: "tenderflow",
-            title: "TenderFlow",
-            category: "AI Tender Response Agent",
-            description: "An AI agent that turns a raw government RFP into a structured, source-cited first draft, cutting tender drafting from days to hours. A six-node LangGraph state machine analyses requirements, retrieves company knowledge through pgvector semantic search, drafts each section with model-routed Claude calls, and scores the result across 7 quality modules before pausing for human review. PostgreSQL checkpointing means the human-in-the-loop cycles survive restarts. Built at Q-Hack Mannheim in 24 hours: a ~€25k consultant submission for roughly €100 in tokens.",
-            link: "https://github.com/Yash-Annapure/TenderFlow",
-            image: tenderflowImg,
-            techStack: ["Python", "FastAPI", "LangGraph", "Claude Opus / Sonnet / Haiku", "Supabase", "pgvector", "PostgreSQL", "React", "Vite", "python-docx", "Agentic AI"],
-            isNew: true
-        },
-        {
-            id: "ats",
-            title: "ATS",
-            category: "Applicant Tracking System",
-            description: "An end-end automated Applicant Tracking System that sources candidates across GitHub, LeetCode, and StackOverflow using Legal API's. Uses Machine Learning algorithms for selection and features a live coding portal. Showcases proficiency in ETL data pipelines, ML, Full-stack (FastAPI/Streamlit), and DevOps (GitHub Actions)",
-            link: "https://github.com/mirb-404/ATS",
-            image: atsimg,
-            techStack: ["FastAPI", "Pandas", "Python", "Streamlit", "Scikit-learn", "Machine Learning", "GitHub CI/CD Actions", "Data Science"],
-            isNew: true
-        },
-        {
-            id: "Data-Crawler",
-            title: "Gaming Data Crawler",
-            category: "Gaming Data Analysis",
-            description: "A Python-based data crawler for gaming information, focused on scraping data from various gaming websites. ACADEMIC USE ONLY!",
-            link: "https://github.com/mirb-404/Data-Crawler",
-            image: hadoopImg,
-            techStack: ["SQL-lite", "Docker", "Hadoop", "Apache Spark", "TailScale", "Distributed-Systems", "Linux", "Pandas", "Web-Scraping", "Crawlers", "Data Science"],
-            isNew: true
-        },
-        {
-            id: "mindwell",
-            title: "Mindwell",
-            category: "Offline AI Application",
-            description: "An offline AI application focused on mental wellness and privacy-first interactions.",
-            link: "https://mirang.framer.ai/projects/mindwell",
-            image: mindwellImg,
-            techStack: ["Electron", "React", "TypeScript", "TailwindCSS", "Ollama", "NSIS", "Gemma3n"]
-        },
-        {
-            id: "stockscreener",
-            title: "StockScreener Agent",
-            category: "Local StockAnalyser AI Agent",
-            description: "A local AI agent designed to analyze stock market trends and provide screening data.",
-            link: "https://mirang.framer.ai/projects/stockscreener",
-            image: stockscreenerImg,
-            techStack: ["Python", "Pandas", "YahooAPI", "Agentic AI", "Rich Text", "CLI"]
-        },
-        {
-            id: "dataset",
-            title: "Electoral Dataset",
-            category: "Custom Dataset",
-            description: "A comprehensive custom dataset curated for electoral analysis and data science projects.",
-            link: "https://mirang.framer.ai/projects/dataset",
-            image: datasetImg,
-            techStack: ["Python", "Data Engineering", "Web Scraping", "Data Cleaning", "SQL"]
-        },
-        {
-            id: "mlops",
-            title: "MLOPS Pipeline",
-            category: "MLOPS Simulation",
-            description: "A complete simulation of an MLOps pipeline demonstrating CI/CD for machine learning models.",
-            link: "https://mirang.framer.ai/projects/mlops",
-            image: mlopsImg,
-            techStack: ["MLflow", "Docker", "PostgreSQL", "Machine Learning", "GitHub CI/CD Actions"]
-        }
-    ],
+    // --- Projects: one JSON file each in src/content/projects/ ---
+    projects,
 
     // --- Social Media ---
     socials: [

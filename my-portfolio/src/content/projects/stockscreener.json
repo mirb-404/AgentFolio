@@ -1,0 +1,11 @@
+{
+    "id": "stockscreener",
+    "title": "StockScreener Agent",
+    "category": "Local StockAnalyser AI Agent",
+    "description": "A local AI agent designed to analyze stock market trends and provide screening data.",
+    "link": "https://mirang.framer.ai/projects/stockscreener",
+    "repo": "mirb-404/Stock_screener_Agent",
+    "image": "stockscreener.avif",
+    "techStack": ["Python", "Pandas", "YahooAPI", "Agentic AI", "Rich Text", "CLI"],
+    "order": 6
+}

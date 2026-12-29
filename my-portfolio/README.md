@@ -26,7 +26,8 @@ chat, GitHub widgets and token quota work locally exactly as in production.
 | `npm run build` | Typecheck + production build to `dist/` |
 | `npm run lint` | ESLint |
 | `npm run resume:sync` | Pull the latest résumé PDF from Google Drive and re-render previews |
-| `npm run kb` | Recompile `knowledge/*.md` into the sections the chat retrieves from (dev and build do this automatically) |
+| `npm run kb` | Recompile `knowledge/*.md` and the project cards into what the chat retrieves from (dev and build do this automatically) |
+| `npm run projects:sync` | Write project cards from GitHub READMEs locally (normally run by the **Sync projects** GitHub Action, see `src/content/projects/README.md`) |
 | `npm run questions` | Show what visitors asked the AI (needs the Upstash vars in `.env`) |
 
 ## How a message is answered
@@ -35,7 +36,11 @@ chat, GitHub widgets and token quota work locally exactly as in production.
 2. **Canned answers** — keyword rules in `src/lib/cannedAnswers.ts` return text
    with `{{TAGS}}` such as `{{PROJECTS}}`; `ChatMessage.tsx` swaps each tag for
    its widget. No tokens are spent.
-3. **The model** — everything else is streamed from `POST /api/chat`, which first adds the
+3. **Fit report** — a pasted job posting (`isJobPosting` in `api/_lib/roleFit.js`) is sent
+   with `mode: "report"`; `api/chat.js` returns JSON that `widgets/FitReport.tsx` renders:
+   each requirement met / partly met / a gap, with evidence and linked projects.
+   Prompt and validation: `api/_lib/fitReport.js`.
+4. **The model** — everything else is streamed from `POST /api/chat`, which first adds the
    few sections of `knowledge/profile.md` that match the question (keyword retrieval, ~500 tokens). The
    system prompt is in `src/lib/systemPrompt.ts`; the model can call one tool,
    `fetch_github_activity` (`src/lib/githubTool.ts` → `GET /api/github`).
@@ -50,7 +55,9 @@ api/                     Vercel serverless functions (each file = one route)
   github-summary.js      Model-written activity summary, CDN-cached 6h
   _lib/github.js         Shared GitHub fetching (the "_" keeps it from becoming a route)
   _lib/knowledge.js      Picks the profile sections relevant to each question (keyword/BM25)
-  _lib/knowledge-data.js GENERATED from knowledge/ — don't edit
+  _lib/knowledge-data.js GENERATED from knowledge/ and the project cards — don't edit
+  _lib/fitReport.js      Fit report prompt + validator
+  _lib/roleFit.js        Job-posting / role-fit detection (shared with the browser)
 
 src/
   App.tsx                Layout shell: sidebar, header, chat, blog overlay
@@ -63,7 +70,7 @@ src/
                          experience, skills, résumé, GitHub, contact form…)
     blog/                Full-screen blog: list, post reader, section switcher
     layout/              Sidebar
-    ui/                  Small generic pieces: Collapse, FadeImg, LogoMark
+    ui/                  Small generic pieces: Collapse, FadeImg
   lib/                   Non-visual logic, no JSX
     cannedAnswers.ts     Keyword → canned reply rules
     systemPrompt.ts      LLM system prompt;  tone.ts: answer-tone variants
@@ -76,19 +83,23 @@ src/
     viewTransition.ts    View Transition API wrapper
     dom.ts, hooks.ts     Shared browser helpers and React hooks
   data/
-    portfolioData.ts     All portfolio content + its types — edit this to update the site
+    portfolioData.ts     Portfolio content + its types (projects come from content/projects)
+    projects.ts          Loads the project cards
     blogData.ts          Loads posts from src/content/blog
   content/blog/          Blog posts as Markdown (see its README)
+  content/projects/      One JSON file per project card, written by the sync (see its README)
   assets/                Images (any file here can be referenced from blog posts by name)
 
 knowledge/profile.md     What the AI knows about Mirang — public-safe, one topic per "## " section
 public/                  Served as-is: favicons, fonts, profile photo
 scripts/resume-sync.mjs  Résumé sync script
+scripts/projects-sync.mjs  GitHub README → project cards (run by .github/workflows/projects-sync.yml)
 ```
 
 ## Common edits
 
-- **Portfolio content** (bio, projects, experience, skills…) → `src/data/portfolioData.ts`
+- **Portfolio content** (bio, experience, skills…) → `src/data/portfolioData.ts`
+- **Projects** → `src/content/projects/*.json`, or run the **Sync projects** action
 - **Blog post** → add a `.md` file to `src/content/blog/` (guide in that folder's README)
 - **Canned answers / keywords** → `src/lib/cannedAnswers.ts`
 - **What the model knows** → `knowledge/profile.md` (facts; only relevant sections are sent per question)
