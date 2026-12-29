@@ -31,7 +31,11 @@ const OWNER = process.env.OWNER || 'mirb-404';
 const FORCE = process.env.FORCE === 'true';
 const REPORT = process.env.REPORT || '';
 const GROQ_KEY = process.env.GROQ_API_KEY || '';
-const MODELS = (process.env.PROJECTS_MODELS || 'openai/gpt-oss-120b,openai/gpt-oss-20b').split(',').map(s => s.trim()).filter(Boolean);
+// Same rotation as the chat (api/chat.js); each has its own Groq free-tier limits
+const MODELS = (process.env.PROJECTS_MODELS || process.env.CHAT_MODELS || 'openai/gpt-oss-20b,openai/gpt-oss-120b,qwen/qwen3.8-27b')
+    .split(',').map(s => s.trim()).filter(Boolean);
+// gpt-oss accepts low/medium/high; Qwen accepts none/default ("none" = no hidden reasoning tokens)
+const reasoningFor = (model) => (model.startsWith('qwen/') ? 'none' : 'low');
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const README_CHARS = 14_000;
 
@@ -179,28 +183,51 @@ Return one JSON object with exactly these keys:
 
 Rules: state only what the README or metadata says. Never invent numbers, users, companies, awards or team sizes. No em dashes or en dashes. Plain English.`;
 
+let groqCalls = 0;
+
+/**
+ * Spreads calls over all models: each call starts on the next model in turn
+ * (free tier: ~8K tokens per minute per model, one README call is ~5K). A 429
+ * or invalid JSON moves on to the next model; only when every model is rate
+ * limited does it wait (as long as Groq asks, capped) and go round again.
+ */
 async function groq(userContent) {
     if (!GROQ_KEY) throw new Error('GROQ_API_KEY is not set');
+    const first = groqCalls++ % MODELS.length;
     let lastErr;
-    for (const model of MODELS) {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GROQ_KEY}` },
-            body: JSON.stringify({
-                model,
-                temperature: 0.2,
-                max_tokens: 2000,
-                ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
-                response_format: { type: 'json_object' },
-                messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: userContent }],
-            }),
-        });
-        if (res.ok) {
-            const data = await res.json();
-            return JSON.parse(data.choices?.[0]?.message?.content || '{}');
+    for (let round = 0; round < 3; round++) {
+        let wait = Infinity;
+        for (let i = 0; i < MODELS.length; i++) {
+            const model = MODELS[(first + i) % MODELS.length];
+            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GROQ_KEY}` },
+                body: JSON.stringify({
+                    model,
+                    temperature: 0.2,
+                    max_tokens: 2000,
+                    reasoning_effort: reasoningFor(model),
+                    response_format: { type: 'json_object' },
+                    messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: userContent }],
+                }),
+            });
+            if (res.ok) {
+                const data = await res.json();
+                try {
+                    return { ...JSON.parse(data.choices?.[0]?.message?.content || ''), model };
+                } catch {
+                    lastErr = new Error(`${model} returned invalid JSON`);
+                    continue;
+                }
+            }
+            lastErr = new Error(`Groq ${res.status} (${model}): ${(await res.text()).slice(0, 200)}`);
+            if (res.status === 429) wait = Math.min(wait, Number(res.headers.get('retry-after')) || 20);
+            else console.log(`${lastErr.message}; trying the next model`);
         }
-        lastErr = new Error(`Groq ${res.status} (${model}): ${(await res.text()).slice(0, 200)}`);
-        if (res.status !== 429 && res.status < 500) break;
+        if (wait === Infinity) break; // failures other than rate limits: no point waiting
+        const secs = Math.min(65, Math.max(5, wait));
+        console.log(`All models rate limited, waiting ${secs}s`);
+        await sleep(secs * 1000);
     }
     throw lastErr;
 }
@@ -270,7 +297,9 @@ async function syncRepo(full, existing, nextOrder) {
             data.stats.languages.length ? `Languages: ${data.stats.languages.map(l => `${l.name} ${l.pct}%`).join(', ')}` : '',
             '', 'README:', readme.slice(0, README_CHARS),
         ].filter(s => s !== '').join('\n');
-        generated = cleanGenerated(await groq(user), readme);
+        const raw = await groq(user);
+        entry.notes.push(`Written by \`${raw.model}\`.`);
+        generated = cleanGenerated(raw, readme);
 
         // Cover image: a README image, else GitHub's social preview card
         const ownImage = data.image !== undefined && data.image !== prevGen.image;
