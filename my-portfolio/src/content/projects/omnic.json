@@ -3,11 +3,14 @@
     "title": "Omnic",
     "category": "IT Security Agent",
     "description": "An agentic vulnerability triage system that scans Python/npm lockfiles, container images, and SBOMs against NVD, CISA KEV, and OSV.dev, then sorts every match into escalated / confirmed / review_queue / rejected using a trained model with SHAP explanations. Runs fully offline in ~3.5s behind an MCP server, generates its own CycloneDX SBOMs, and never lets a lockfile enter the model's context. 223 tests at ~94% coverage.",
-    "link": "https://github.com/Yash-Annapure/IT_Security_Agent",
-    "docs": "https://github.com/Yash-Annapure/IT_Security_Agent/blob/main/Project_Documentation/project-documentation.md",
-    "repo": "Yash-Annapure/IT_Security_Agent",
-    "image": "Omnicimg.png",
-    "detailImage": "omnicimg2ext.png",
+    "highlights": [
+        "Built a local NVD/KEV cache in SQLite for offline scanning",
+        "Trained a LogisticRegression model with SHAP explainability for triage",
+        "Containerised the MCP server for remote deployment",
+        "Generated CycloneDX SBOMs directly from lockfiles",
+        "Implemented cache warming scripts for rapid subsequent scans"
+    ],
+    "metrics": [],
     "techStack": [
         "Python",
         "MCP Server",
@@ -20,6 +23,51 @@
         "NVD / CISA KEV / OSV.dev",
         "Cybersecurity"
     ],
+    "roles": ["AI/ML Engineering", "Backend", "DevOps / MLOps"],
+    "link": "https://github.com/Yash-Annapure/IT_Security_Agent",
+    "docs": "https://github.com/Yash-Annapure/IT_Security_Agent/blob/main/Project_Documentation/project-documentation.md",
+    "image": "Omnicimg.png",
+    "detailImage": "omnicimg2ext.png",
+    "repo": "Yash-Annapure/IT_Security_Agent",
     "isNew": true,
-    "order": 1
+    "order": 1,
+    "stats": {
+        "stars": 0,
+        "languages": [
+            {"name": "Jupyter Notebook", "pct": 68.2},
+            {"name": "Python", "pct": 19.4},
+            {"name": "HTML", "pct": 12.4}
+        ],
+        "pushedAt": "2026-07-24T10:40:22Z",
+        "activity": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 8, 26, 58, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    "_sync": {
+        "readmeSha": "ab492c2ba6d3dbbcf9d46f14c6f240a88e2ce0f4",
+        "generated": {
+            "title": "Tri-Scout",
+            "category": "Dependency Vulnerability Triage",
+            "description": "Tri-Scout scans Python and npm lockfiles against NVD, CISA KEV, and OSV.dev, then triages findings into escalated, confirmed, review_queue, or rejected using a trained model with SHAP explanations. It generates CycloneDX SBOMs, runs as an MCP server, and reports cache coverage for transparency.",
+            "techStack": [
+                "Python",
+                "SQLite",
+                "SHAP",
+                "LogisticRegression",
+                "CycloneDX",
+                "NVD",
+                "CISA KEV",
+                "OSV.dev",
+                "MCP",
+                "uv"
+            ],
+            "highlights": [
+                "Built a local NVD/KEV cache in SQLite for offline scanning",
+                "Trained a LogisticRegression model with SHAP explainability for triage",
+                "Containerised the MCP server for remote deployment",
+                "Generated CycloneDX SBOMs directly from lockfiles",
+                "Implemented cache warming scripts for rapid subsequent scans"
+            ],
+            "metrics": [],
+            "roles": ["AI/ML Engineering", "Backend", "DevOps / MLOps"]
+        }
+    }
 }

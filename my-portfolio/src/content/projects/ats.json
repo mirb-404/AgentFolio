@@ -3,9 +3,14 @@
     "title": "ATS",
     "category": "Applicant Tracking System",
     "description": "An end-end automated Applicant Tracking System that sources candidates across GitHub, LeetCode, and StackOverflow using Legal API's. Uses Machine Learning algorithms for selection and features a live coding portal. Showcases proficiency in ETL data pipelines, ML, Full-stack (FastAPI/Streamlit), and DevOps (GitHub Actions)",
-    "link": "https://github.com/mirb-404/ATS",
-    "repo": "mirb-404/ATS",
-    "image": "atsimg.png",
+    "highlights": [
+        "Built ETL pipelines that pull profiles from GitHub, LeetCode, and Stack Overflow APIs",
+        "Trained ranking models to score candidates based on stars, followers, and reputation metrics",
+        "Containerised the FastAPI service and Streamlit UI for consistent deployment",
+        "Implemented CI/CD workflows with GitHub Actions to trigger data updates and model retraining",
+        "Integrated automated email generation to deliver secure test credentials to candidates"
+    ],
+    "metrics": [],
     "techStack": [
         "FastAPI",
         "Pandas",
@@ -16,6 +21,45 @@
         "GitHub CI/CD Actions",
         "Data Science"
     ],
+    "roles": ["Full-Stack", "AI/ML Engineering", "DevOps / MLOps", "Backend"],
+    "link": "https://github.com/mirb-404/ATS",
+    "image": "atsimg.png",
+    "repo": "mirb-404/ATS",
     "isNew": true,
-    "order": 3
+    "order": 3,
+    "stats": {
+        "stars": 0,
+        "languages": [{"name": "Jupyter Notebook", "pct": 94.4}, {"name": "Python", "pct": 5.6}],
+        "pushedAt": "2026-02-24T20:46:14Z",
+        "activity": [0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    "_sync": {
+        "readmeSha": "771c7c3d68fd14a1fc08006b985ca3a2d55e93a6",
+        "generated": {
+            "title": "Doodle ATS+",
+            "category": "AI-powered Applicant Tracking System",
+            "description": "A Python based ATS that aggregates candidate data from GitHub, LeetCode, and Stack Overflow via APIs, then applies machine learning to rank applicants. The system uses a FastAPI backend connected to a SQLite database and a Streamlit front-end for recruiter dashboards and a candidate coding portal. GitHub Actions automate data refreshes and model retraining, while email automation provisions test accounts for candidates.",
+            "techStack": [
+                "FastAPI",
+                "Streamlit",
+                "SQLite",
+                "Pandas",
+                "GitHub Actions",
+                "Python",
+                "uv",
+                "Machine Learning",
+                "API Integration",
+                "CI/CD"
+            ],
+            "highlights": [
+                "Built ETL pipelines that pull profiles from GitHub, LeetCode, and Stack Overflow APIs",
+                "Trained ranking models to score candidates based on stars, followers, and reputation metrics",
+                "Containerised the FastAPI service and Streamlit UI for consistent deployment",
+                "Implemented CI/CD workflows with GitHub Actions to trigger data updates and model retraining",
+                "Integrated automated email generation to deliver secure test credentials to candidates"
+            ],
+            "metrics": [],
+            "roles": ["Full-Stack", "AI/ML Engineering", "DevOps / MLOps", "Backend"]
+        }
+    }
 }

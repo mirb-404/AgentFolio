@@ -151,7 +151,7 @@ export const PROJECTS = [
    "NVD / CISA KEV / OSV.dev",
    "Cybersecurity"
   ],
-  "text": "An agentic vulnerability triage system that scans Python/npm lockfiles, container images, and SBOMs against NVD, CISA KEV, and OSV.dev, then sorts every match into escalated / confirmed / review_queue / rejected using a trained model with SHAP explanations. Runs fully offline in ~3.5s behind an MCP server, generates its own CycloneDX SBOMs, and never lets a lockfile enter the model's context. 223 tests at ~94% coverage."
+  "text": "An agentic vulnerability triage system that scans Python/npm lockfiles, container images, and SBOMs against NVD, CISA KEV, and OSV.dev, then sorts every match into escalated / confirmed / review_queue / rejected using a trained model with SHAP explanations. Runs fully offline in ~3.5s behind an MCP server, generates its own CycloneDX SBOMs, and never lets a lockfile enter the model's context. 223 tests at ~94% coverage. Built a local NVD/KEV cache in SQLite for offline scanning Trained a LogisticRegression model with SHAP explainability for triage Containerised the MCP server for remote deployment Generated CycloneDX SBOMs directly from lockfiles Implemented cache warming scripts for rapid s"
  },
  {
   "id": "tenderflow",
@@ -185,7 +185,7 @@ export const PROJECTS = [
    "GitHub CI/CD Actions",
    "Data Science"
   ],
-  "text": "An end-end automated Applicant Tracking System that sources candidates across GitHub, LeetCode, and StackOverflow using Legal API's. Uses Machine Learning algorithms for selection and features a live coding portal. Showcases proficiency in ETL data pipelines, ML, Full-stack (FastAPI/Streamlit), and DevOps (GitHub Actions)"
+  "text": "An end-end automated Applicant Tracking System that sources candidates across GitHub, LeetCode, and StackOverflow using Legal API's. Uses Machine Learning algorithms for selection and features a live coding portal. Showcases proficiency in ETL data pipelines, ML, Full-stack (FastAPI/Streamlit), and DevOps (GitHub Actions) Built ETL pipelines that pull profiles from GitHub, LeetCode, and Stack Overflow APIs Trained ranking models to score candidates based on stars, followers, and reputation metrics Containerised the FastAPI service and Streamlit UI for consistent deployment Implemented CI/CD workflows with GitHub Actions to trigger data updates and model retraining Integrated automated email "
  },
  {
   "id": "Data-Crawler",
@@ -203,7 +203,7 @@ export const PROJECTS = [
    "Web-Scraping",
    "Crawlers"
   ],
-  "text": "A Python-based data crawler for gaming information, focused on scraping data from various gaming websites. ACADEMIC USE ONLY!"
+  "text": "A Python-based data crawler for gaming information, focused on scraping data from various gaming websites. ACADEMIC USE ONLY! Built a Python scraper that parses dynamic game pages from three gaming websites Implemented rate-limit handling and robots.txt compliance Containerised dependency management using uv for reproducible environments Saved extracted records to CSV and JSON for easy ingestion into analytics pipelines 30 seconds installation time 3 different dynamic websites supported"
  },
  {
   "id": "mindwell",
@@ -218,7 +218,7 @@ export const PROJECTS = [
    "NSIS",
    "Gemma3n"
   ],
-  "text": "An offline AI application focused on mental wellness and privacy-first interactions."
+  "text": "An offline AI application focused on mental wellness and privacy-first interactions. Built a custom NSIS installer that bundles the Electron app and Ollama binaries for offline Windows installation Integrated a FastAPI backend with LangChain to route requests to the local Gemma 3n model Containerised model lifecycle using Ollama TTL to auto-kill idle instances and conserve memory Implemented an embedded xterm.js terminal to display real-time model download progress during setup Developed mood-tracking visualizations with Chart.js and interactive journaling UI in React/TypeScript 5B parameters model footprint 2B memory capacity usage"
  },
  {
   "id": "stockscreener",
@@ -232,7 +232,7 @@ export const PROJECTS = [
    "Rich Text",
    "CLI"
   ],
-  "text": "A local AI agent designed to analyze stock market trends and provide screening data."
+  "text": "A local AI agent designed to analyze stock market trends and provide screening data. Built a LangGraph workflow to manage state transitions and memory persistence Trained a lightweight Llama 3.2 model via Ollama for fast inference Containerised the agent with uv to create a reproducible Python environment Integrated yfinance for paginated stock data fetching Implemented a Rich-based terminal UI with animated spinners"
  },
  {
   "id": "dataset",
@@ -258,6 +258,6 @@ export const PROJECTS = [
    "Machine Learning",
    "GitHub CI/CD Actions"
   ],
-  "text": "A complete simulation of an MLOps pipeline demonstrating CI/CD for machine learning models."
+  "text": "A complete simulation of an MLOps pipeline demonstrating CI/CD for machine learning models. Built a FastAPI backend with multipart form support and pre-wakeup code for cold-start reduction Trained SMOTE-augmented classifiers and logged models and scalers with MLflow Containerised the backend with Docker and enabled dev-container support Automated CI/CD with GitHub Actions, including separate testing and deployment workflows Integrated SHAP for model interpretability and visualised metrics in Streamlit"
  }
 ];

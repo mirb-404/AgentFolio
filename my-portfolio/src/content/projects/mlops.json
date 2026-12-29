@@ -3,9 +3,57 @@
     "title": "MLOPS Pipeline",
     "category": "MLOPS Simulation",
     "description": "A complete simulation of an MLOps pipeline demonstrating CI/CD for machine learning models.",
-    "link": "https://mirang.framer.ai/projects/mlops",
-    "repo": "mirb-404/End-to-End-MLOps-Pipeline",
-    "image": "Mlflow.avif",
+    "highlights": [
+        "Built a FastAPI backend with multipart form support and pre-wakeup code for cold-start reduction",
+        "Trained SMOTE-augmented classifiers and logged models and scalers with MLflow",
+        "Containerised the backend with Docker and enabled dev-container support",
+        "Automated CI/CD with GitHub Actions, including separate testing and deployment workflows",
+        "Integrated SHAP for model interpretability and visualised metrics in Streamlit"
+    ],
+    "metrics": [],
     "techStack": ["MLflow", "Docker", "PostgreSQL", "Machine Learning", "GitHub CI/CD Actions"],
-    "order": 8
+    "roles": ["AI/ML Engineering", "DevOps / MLOps", "Backend", "Full-Stack"],
+    "link": "https://mirang.framer.ai/projects/mlops",
+    "image": "Mlflow.avif",
+    "repo": "mirb-404/End-to-End-MLOps-Pipeline",
+    "order": 8,
+    "stats": {
+        "stars": 3,
+        "languages": [
+            {"name": "Jupyter Notebook", "pct": 94.5},
+            {"name": "Python", "pct": 5.5},
+            {"name": "Dockerfile", "pct": 0}
+        ],
+        "pushedAt": "2025-07-12T19:09:32Z",
+        "activity": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    "_sync": {
+        "readmeSha": "ba55b3ef632a6f44b132569fd5ad80c4bcdee867",
+        "generated": {
+            "title": "End-to-End MLOps Pipeline",
+            "category": "MLOps Disease Diagnosis Workflow",
+            "description": "A complete MLOps workflow for health diagnostics that integrates FastAPI, Streamlit, Docker, GitHub Actions, and MLflow. Models for Diabetes, Heart Disease, and Parkinson’s are trained with XGBoost, Random Forest, and Logistic Regression, logged, and served via a FastAPI backend with a Streamlit dashboard. CI/CD pipelines trigger every 12 hours, auto-deploying to Render.",
+            "techStack": [
+                "Python",
+                "FastAPI",
+                "Streamlit",
+                "XGBoost",
+                "Scikit-learn",
+                "SHAP",
+                "Imbalanced-learn",
+                "MLflow",
+                "Docker",
+                "GitHub Actions"
+            ],
+            "highlights": [
+                "Built a FastAPI backend with multipart form support and pre-wakeup code for cold-start reduction",
+                "Trained SMOTE-augmented classifiers and logged models and scalers with MLflow",
+                "Containerised the backend with Docker and enabled dev-container support",
+                "Automated CI/CD with GitHub Actions, including separate testing and deployment workflows",
+                "Integrated SHAP for model interpretability and visualised metrics in Streamlit"
+            ],
+            "metrics": [],
+            "roles": ["AI/ML Engineering", "DevOps / MLOps", "Backend", "Full-Stack"]
+        }
+    }
 }

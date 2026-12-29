@@ -3,9 +3,58 @@
     "title": "Mindwell",
     "category": "Offline AI Application",
     "description": "An offline AI application focused on mental wellness and privacy-first interactions.",
-    "link": "https://mirang.framer.ai/projects/mindwell",
-    "repo": "mirb-404/MindWell",
-    "image": "gemma.avif",
+    "highlights": [
+        "Built a custom NSIS installer that bundles the Electron app and Ollama binaries for offline Windows installation",
+        "Integrated a FastAPI backend with LangChain to route requests to the local Gemma 3n model",
+        "Containerised model lifecycle using Ollama TTL to auto-kill idle instances and conserve memory",
+        "Implemented an embedded xterm.js terminal to display real-time model download progress during setup",
+        "Developed mood-tracking visualizations with Chart.js and interactive journaling UI in React/TypeScript"
+    ],
+    "metrics": ["5B parameters model footprint", "2B memory capacity usage"],
     "techStack": ["Electron", "React", "TypeScript", "TailwindCSS", "Ollama", "NSIS", "Gemma3n"],
-    "order": 5
+    "roles": ["AI/ML Engineering", "Full-Stack", "DevOps / MLOps"],
+    "link": "https://mirang.framer.ai/projects/mindwell",
+    "image": "gemma.avif",
+    "repo": "mirb-404/MindWell",
+    "order": 5,
+    "stats": {
+        "stars": 3,
+        "languages": [
+            {"name": "Python", "pct": 95},
+            {"name": "TypeScript", "pct": 3},
+            {"name": "CSS", "pct": 1.7},
+            {"name": "NSIS", "pct": 0.2}
+        ],
+        "pushedAt": "2025-09-17T11:11:03Z",
+        "activity": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    "_sync": {
+        "readmeSha": "9d6348a7b550f5230049b06aa48707d15e9afec7",
+        "generated": {
+            "title": "MindWell Offline AI Therapy Assistant",
+            "category": "Offline AI Desktop App",
+            "description": "A desktop application that provides AI-powered therapy features such as chat, summarization, mood tracking and journaling while keeping all data local. It bundles the Gemma 3n model via Ollama and runs a FastAPI backend behind an Electron/React frontend. The installer includes a custom NSIS package that also installs the Ollama binary and pulls the model on first launch, enabling offline use without external services.",
+            "techStack": [
+                "Electron",
+                "React",
+                "TypeScript",
+                "FastAPI",
+                "Python",
+                "Ollama",
+                "Gemma 3n",
+                "LangChain",
+                "NSIS",
+                "xterm.js"
+            ],
+            "highlights": [
+                "Built a custom NSIS installer that bundles the Electron app and Ollama binaries for offline Windows installation",
+                "Integrated a FastAPI backend with LangChain to route requests to the local Gemma 3n model",
+                "Containerised model lifecycle using Ollama TTL to auto-kill idle instances and conserve memory",
+                "Implemented an embedded xterm.js terminal to display real-time model download progress during setup",
+                "Developed mood-tracking visualizations with Chart.js and interactive journaling UI in React/TypeScript"
+            ],
+            "metrics": ["5B parameters model footprint", "2B memory capacity usage"],
+            "roles": ["AI/ML Engineering", "Full-Stack", "DevOps / MLOps"]
+        }
+    }
 }

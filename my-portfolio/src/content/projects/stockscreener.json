@@ -3,9 +3,52 @@
     "title": "StockScreener Agent",
     "category": "Local StockAnalyser AI Agent",
     "description": "A local AI agent designed to analyze stock market trends and provide screening data.",
-    "link": "https://mirang.framer.ai/projects/stockscreener",
-    "repo": "mirb-404/Stock_screener_Agent",
-    "image": "stockscreener.avif",
+    "highlights": [
+        "Built a LangGraph workflow to manage state transitions and memory persistence",
+        "Trained a lightweight Llama 3.2 model via Ollama for fast inference",
+        "Containerised the agent with uv to create a reproducible Python environment",
+        "Integrated yfinance for paginated stock data fetching",
+        "Implemented a Rich-based terminal UI with animated spinners"
+    ],
+    "metrics": [],
     "techStack": ["Python", "Pandas", "YahooAPI", "Agentic AI", "Rich Text", "CLI"],
-    "order": 6
+    "roles": ["AI/ML Engineering", "Backend", "DevOps / MLOps"],
+    "link": "https://mirang.framer.ai/projects/stockscreener",
+    "image": "stockscreener.avif",
+    "repo": "mirb-404/Stock_screener_Agent",
+    "order": 6,
+    "stats": {
+        "stars": 1,
+        "languages": [{"name": "Jupyter Notebook", "pct": 60.9}, {"name": "Python", "pct": 39.1}],
+        "pushedAt": "2025-09-13T21:08:47Z",
+        "activity": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    "_sync": {
+        "readmeSha": "c3f94dfdd6c8212e21a255277ddaa73f95a25db4",
+        "generated": {
+            "title": "Stock Screener Agent",
+            "category": "AI Stock Screener CLI",
+            "description": "A CLI tool that uses LangGraph and LangChain to orchestrate a lightweight Llama 3.2 model from Ollama for real-time stock data retrieval from Yahoo Finance. The agent maintains conversational memory with LangGraph’s built-in memory saver, enabling contextual queries across multiple states. It presents results in an animated terminal UI powered by Rich and colorama, offering quick commands for gainers, losers, small-cap opportunities, and analyst-style recommendations.",
+            "techStack": [
+                "LangGraph",
+                "LangChain",
+                "Llama 3.2",
+                "Ollama",
+                "Rich",
+                "yfinance",
+                "colorama",
+                "uv",
+                "Python"
+            ],
+            "highlights": [
+                "Built a LangGraph workflow to manage state transitions and memory persistence",
+                "Trained a lightweight Llama 3.2 model via Ollama for fast inference",
+                "Containerised the agent with uv to create a reproducible Python environment",
+                "Integrated yfinance for paginated stock data fetching",
+                "Implemented a Rich-based terminal UI with animated spinners"
+            ],
+            "metrics": [],
+            "roles": ["AI/ML Engineering", "Backend", "DevOps / MLOps"]
+        }
+    }
 }

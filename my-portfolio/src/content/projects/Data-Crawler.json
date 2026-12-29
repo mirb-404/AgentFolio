@@ -3,9 +3,13 @@
     "title": "Gaming Data Crawler",
     "category": "Gaming Data Analysis",
     "description": "A Python-based data crawler for gaming information, focused on scraping data from various gaming websites. ACADEMIC USE ONLY!",
-    "link": "https://github.com/mirb-404/Data-Crawler",
-    "repo": "mirb-404/Data-Crawler",
-    "image": "hadoop.png",
+    "highlights": [
+        "Built a Python scraper that parses dynamic game pages from three gaming websites",
+        "Implemented rate-limit handling and robots.txt compliance",
+        "Containerised dependency management using uv for reproducible environments",
+        "Saved extracted records to CSV and JSON for easy ingestion into analytics pipelines"
+    ],
+    "metrics": ["30 seconds installation time", "3 different dynamic websites supported"],
     "techStack": [
         "SQL-lite",
         "Docker",
@@ -19,6 +23,33 @@
         "Crawlers",
         "Data Science"
     ],
+    "roles": ["Data Engineering", "Data Science"],
+    "link": "https://github.com/mirb-404/Data-Crawler",
+    "image": "hadoop.png",
+    "repo": "mirb-404/Data-Crawler",
     "isNew": true,
-    "order": 4
+    "order": 4,
+    "stats": {
+        "stars": 2,
+        "languages": [{"name": "Python", "pct": 100}],
+        "pushedAt": "2026-03-03T16:52:53Z",
+        "activity": [5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    "_sync": {
+        "readmeSha": "168088b2840d0097b0b17d986a80fd7155177ac5",
+        "generated": {
+            "title": "Gaming Crawler",
+            "category": "Gaming Data Crawler",
+            "description": "A Python crawler extracts game titles, prices, release dates, review scores, and player counts from Steam and other gaming sites. It runs as a script, fetches data via HTTP requests, and stores the results locally in CSV/JSON files for downstream analysis. The tool is intended for academic use and does not require a Steam API key.",
+            "techStack": ["Python", "uv", "requests", "BeautifulSoup", "CSV", "JSON"],
+            "highlights": [
+                "Built a Python scraper that parses dynamic game pages from three gaming websites",
+                "Implemented rate-limit handling and robots.txt compliance",
+                "Containerised dependency management using uv for reproducible environments",
+                "Saved extracted records to CSV and JSON for easy ingestion into analytics pipelines"
+            ],
+            "metrics": ["30 seconds installation time", "3 different dynamic websites supported"],
+            "roles": ["Data Engineering", "Data Science"]
+        }
+    }
 }
