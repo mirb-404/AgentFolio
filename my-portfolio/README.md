@@ -90,7 +90,7 @@ src/
   assets/                Images (any file here can be referenced from blog posts by name)
 
 PROJECTS.md              Every project card, one file (how-to at its top)
-project-images/          Project images, referenced by filename from PROJECTS.md
+project-images/          Project images (subfolders ok), referenced by filename or path from PROJECTS.md
 knowledge/profile.md     What the AI knows about Mirang — public-safe, one topic per "## " section
 public/                  Served as-is: favicons, fonts, profile photo
 scripts/resume-sync.mjs  Résumé sync script

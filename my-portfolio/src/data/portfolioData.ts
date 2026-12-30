@@ -41,7 +41,7 @@ export interface Project {
     docs?: string;
     /** Live demo or homepage */
     demo?: string;
-    /** Filename in project-images/ or src/assets/, or a URL; resolved to a URL on load */
+    /** Filename or path in project-images/ or src/assets/, or a URL; resolved to a URL on load */
     image?: string;
     /** Optional interior shot for the detail modal; falls back to `image` */
     detailImage?: string;

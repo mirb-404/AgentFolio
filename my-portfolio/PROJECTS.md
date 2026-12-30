@@ -14,12 +14,42 @@ A pull request then fills in the rest from the repo's README. Review it and merg
 Change anything: just edit the text. The sync only fills in parts that are empty,
 so it never overwrites what you wrote. Delete a part to have it rewritten by AI.
 
-Image: put a file in my-portfolio/project-images/ and write   image: myfile.png
-       (any image URL works too)
+Images: put files in my-portfolio/project-images/ (subfolders are fine), then pick them:
+    image: cover.png                    card image: a filename...
+    image: hdr2sdr/cover.png            ...or a path inside project-images/
+    image: src/assets/Omnicimg.png      ...or a path inside src/assets/
+    image: https://example.com/a.png    ...or any image URL
+    detail-image: hdr2sdr/wide.png      wider image on the project page (optional)
+If you set image yourself, the sync never replaces it.
+
 Hide a project:     hidden: yes
 "New" badge:        new: yes
 Extra links:        demo: https://...   docs: https://...   link: https://...
 Reorder: move the whole ## block up or down.
+
+FULL EXAMPLE (copy it without the 4 leading spaces; every part but ## and repo is optional).
+The "key: value" lines go straight under the ## line, then one empty line, then the text.
+
+    ## HDR2SDR
+    repo: HDR2SDR
+    category: HDR to SDR Video Converter
+    image: hdr2sdr/cover.png
+    detail-image: hdr2sdr/wide.png
+    demo: https://example.com
+    new: yes
+
+    A tool that converts HDR video to SDR with tone mapping. One or more sentences;
+    line breaks inside the paragraph are fine.
+
+    ### What I built
+    - One thing you built per line
+    - Another thing
+
+    ### Results
+    - 2x faster than X
+
+    ### Tech
+    Python, FFmpeg, OpenCV
 -->
 
 ## Omnic

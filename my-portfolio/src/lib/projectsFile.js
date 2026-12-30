@@ -7,7 +7,7 @@
 //   ## Title
 //   repo: owner/name        (or just name for mirb-404)
 //   category: What it is
-//   image: file.png         (in project-images/ or src/assets/, or any URL)
+//   image: file.png         (filename or path in project-images/ or src/assets/, or any URL)
 //   new: yes                hidden: yes      link / docs / demo: URLs
 //
 //   Description paragraph.
